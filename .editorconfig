@@ -1,4 +1,4 @@
-# EditorConfig is awesome: https://EditorConfig.org
+# Editor defaults that agree with the pre-commit hooks and with ruff's line length.
 
 root = true
 
@@ -11,16 +11,8 @@ indent_size = 4
 charset = utf-8
 max_line_length = 180
 
-[*.md]
-trim_trailing_whitespace = false
+[*.py]
+max_line_length = 88
 
 [*.{yml,yaml}]
-indent_style = space
 indent_size = 2
-
-[*.toml]
-indent_style = space
-indent_size = 4
-
-[LICENSE]
-insert_final_newline = false

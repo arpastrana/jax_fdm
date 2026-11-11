@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Refreshed `.editorconfig` so editors agree with the pre-commit hooks: Python uses ruff's 88 columns, and the Markdown and `LICENSE` exceptions, which the whitespace and end-of-file hooks undo, are gone, as is the `[*.toml]` section that repeated the default.
+
 ### Removed
 
 
