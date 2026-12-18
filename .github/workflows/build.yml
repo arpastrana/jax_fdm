@@ -37,7 +37,7 @@ jobs:
             python-version: '3.12'
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up uv and Python ${{ matrix.python-version }}
         uses: astral-sh/setup-uv@v10.0.1
@@ -76,7 +76,7 @@ jobs:
           echo "JAX_COMPILATION_CACHE_DIR=$RUNNER_TEMP/jax_fdm_jit_cache" >> "$GITHUB_ENV"
 
       - name: Cache compiled XLA kernels
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ env.JAX_COMPILATION_CACHE_DIR }}
           key: jax-jit-${{ matrix.os }}-py${{ matrix.python-version }}-jax${{ steps.jax.outputs.version }}

@@ -21,7 +21,7 @@ jobs:
     name: Check Actions
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Changelog check
         uses: Zomzog/changelog-checker@v1.2.0
         with:
@@ -34,7 +34,7 @@ jobs:
     name: Type check (pyright)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Set up uv
         uses: astral-sh/setup-uv@v10.0.1
         with:

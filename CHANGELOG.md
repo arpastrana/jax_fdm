@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Refreshed `.editorconfig` so editors agree with the pre-commit hooks: Python uses ruff's 88 columns, and the Markdown and `LICENSE` exceptions, which the whitespace and end-of-file hooks undo, are gone, as is the `[*.toml]` section that repeated the default.
+- Bumped `actions/checkout` from v4 to v7 and `actions/cache` from v4 to v6 in all four workflows. The v4 majors target Node 20, which the runners deprecate and already force onto Node 24.
 
 ### Removed
 
