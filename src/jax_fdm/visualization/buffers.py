@@ -11,8 +11,7 @@ from jax_fdm.visualization.shapes import Arrow
 
 Soup = tuple[Float[np.ndarray, "vertices 3"], Float[np.ndarray, "vertices 4"]]
 
-# A triangle soup (positions, rgba colors) paired with its flat vertex indices,
-# as read out for a viewer buffer.
+# A triangle soup (positions, rgba colors) with flat vertex indices
 FacesData = tuple[
     Float[np.ndarray, "vertices 3"],
     Float[np.ndarray, "vertices 4"],
@@ -29,13 +28,8 @@ __all__ = [
 
 
 # ==========================================================================
-# Unit templates
+# Unit shapes (tesselated into triangle soups)
 # ==========================================================================
-
-# The templates are canonical shapes tessellated once and expanded to a
-# triangle soup (one row of xyz per triangle corner), so that a whole
-# collection of elements becomes template * scale @ rotation + translation,
-# fully vectorized. Templates are cached per resolution.
 
 
 @lru_cache(maxsize=None)

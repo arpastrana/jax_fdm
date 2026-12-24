@@ -9,14 +9,12 @@ from math import radians
 from math import sqrt
 
 # compas
-from compas.datastructures import Mesh
-from compas.geometry import Line
 from compas.geometry import Polygon
+from compas.geometry import Rotation
 from compas.geometry import add_vectors
 from compas.geometry import cross_vectors
 from compas.geometry import offset_polygon
 from compas.geometry import rotate_points
-from compas.geometry import scale_vector
 from compas.geometry import subtract_vectors
 from compas.itertools import pairwise
 
@@ -32,7 +30,8 @@ from jax_fdm.optimization import LBFGSB
 from jax_fdm.optimization import OptimizationRecorder
 from jax_fdm.parameters import EdgeForceDensityParameter
 from jax_fdm.visualization import LossPlotter
-from jax_fdm.visualization import Viewer
+from jax_fdm.visualization import Plotter
+from jax_fdm.visualization import PlotterCamera
 
 # ==============================================================================
 # Initial parameters
@@ -169,7 +168,6 @@ for cross_ring in edges_cross_rings:
         goals.append(goal)
 
 # edge vector goal
-vectors_goal = []
 for i, cross_ring in enumerate(edges_cross_rings):
     angle_delta = angle_top - angle_base
     angle = angle_base + angle_delta * (i / (num_rings - 1))
@@ -187,7 +185,6 @@ for i, cross_ring in enumerate(edges_cross_rings):
 
         goal = EdgeDirectionGoal(edge, target=vector, weight=1.0)
         goals.append(goal)
-        vectors_goal.append((vector, edge))
 
 # ==============================================================================
 # Define loss function with goals
@@ -277,40 +274,30 @@ if export:
 # Visualization
 # ==============================================================================
 
-viewer = Viewer()
+# the camera looks from the side and slightly from above
+azimuth = 35.0
+elevation = 25.0
 
-# create mesh from edges
-edge_lines = [network.edge_coordinates(edge) for edge in network.edges()]
-mesh = Mesh.from_lines(edge_lines, delete_boundary_face=True)
+tilt = Rotation.from_axis_and_angle([1.0, 0.0, 0.0], radians(elevation - 90.0))
+spin = Rotation.from_axis_and_angle([0.0, 0.0, 1.0], radians(-azimuth))
+view = tilt * spin
 
-# remove faces with more than 4 vertices
-fkeys_to_delete = []
-for fkey in mesh.faces():
-    if len(mesh.face_vertices(fkey)) > 4 and fkey not in fkeys_to_delete:
-        fkeys_to_delete.append(fkey)
-for fkey in fkeys_to_delete:
-    mesh.delete_face(fkey)
-mesh.cull_vertices()
+# the back of the dome fades into the background and thins out
+camera = PlotterCamera(view, depth_fade=0.7, depth_thin=0.3)
 
-# view mesh
-viewer.add(mesh, show_points=False, show_lines=False, opacity=0.5)
+plotter = Plotter(figsize=(5, 5), dpi=160, camera=camera)
 
 # view optimized network
 c_network = networks["eq_g"]
-viewer.add(
+plotter.add(
     c_network,
-    edgewidth=(0.003, 0.03),
+    show_nodes=True,
+    nodesize=1.26,
     edgecolor="force",
-    reactionscale=0.1,
-    show_reactions=False,
+    reactionscale=0.09,
     show_loads=False,
 )
 
-# view target vectors
-for vector, edge in vectors_goal:
-    u, v = edge
-    xyz = c_network.node_coordinates(u)
-    viewer.add(Line(xyz, add_vectors(xyz, scale_vector(vector, 0.1))))
-
 # show le crème
-viewer.show()
+plotter.zoom_extents()
+plotter.show()

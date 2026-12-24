@@ -1,7 +1,6 @@
 from typing import Any
 from typing import Literal
 
-from compas_notebook.config import CameraConfig
 from compas_notebook.config import Config
 from compas_notebook.config import ViewConfig
 from compas_notebook.viewer import Viewer as CompasNotebookViewer
@@ -44,29 +43,17 @@ class NotebookViewer(CompasNotebookViewer):
     ) -> None:
         if config is None:
             config = Config()
-            # Config.view is a shared class attribute in compas_notebook 0.11;
-            # assign a fresh ViewConfig so settings do not leak across viewers.
             config.view = ViewConfig(
                 viewport=viewport or "perspective",
                 width=width or 1100,
                 height=height or 580,
                 show_grid=show_grid if show_grid is not None else True,
             )
-            if camera_position or camera_target:
-                # ViewConfig.__post_init__ resets the camera from the viewport,
-                # so the camera overrides land after construction.
-                config.view.camera = CameraConfig(
-                    position=(
-                        list(camera_position)
-                        if camera_position
-                        else config.view.camera.position
-                    ),
-                    target=(
-                        list(camera_target)
-                        if camera_target
-                        else config.view.camera.target
-                    ),
-                )
+            camera = config.view.camera
+            if camera_position:
+                camera.position = list(camera_position)
+            if camera_target:
+                camera.target = list(camera_target)
 
         super().__init__(config=config, **kwargs)
 
@@ -95,8 +82,7 @@ class NotebookViewer(CompasNotebookViewer):
         scene_object :
             The created scene object.
         """
-        # COMPAS 2.x aliases ``Network`` to ``Graph``; default the display name
-        # to "Network" to mirror the 3D viewer wrapper.
+        # COMPAS 2.x aliases Network to Graph, so name a plain network "Network"
         if (
             isinstance(data, Graph)
             and not isinstance(data, (FDMesh, FDNetwork))

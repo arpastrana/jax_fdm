@@ -67,8 +67,6 @@ class FDBufferObject(ViewerSceneObject):
     """
 
     def __new__(cls, *args: Any, **kwargs: Any) -> "FDBufferObject":
-        # Bypass the SceneObject factory: category children wrap no data item,
-        # so there is nothing to dispatch on (same pattern as compas Group).
         return object.__new__(cls)
 
     def __init__(self, name: str, **kwargs: Any) -> None:
@@ -97,8 +95,7 @@ class FDBufferObject(ViewerSceneObject):
         return positions, colors, soup_indices(self._soup)
 
     def _read_backfaces_data(self) -> FacesData:
-        # The buffer managers always read the front faces first, so the soup
-        # computed there is reused with flipped winding.
+        # The back faces reuse the front soup with flipped winding
         soup = self._soup if self._soup is not None else self.build_soup()
         positions, colors = soup
         return positions, colors, soup_indices(soup, flipped=True)
@@ -110,7 +107,6 @@ class FDEdgesObject(FDBufferObject):
     """
 
     def build_soup(self) -> Soup:
-        # a category child is always added under an FDDatastructureObject parent
         parent: FDDatastructureObject = self.parent  # pyright: ignore[reportAssignmentType]
 
         datastructure = parent.datastructure
@@ -132,7 +128,6 @@ class FDPointsObject(FDBufferObject):
     """
 
     def build_soup(self) -> Soup:
-        # a category child is always added under an FDDatastructureObject parent
         parent: FDDatastructureObject = self.parent  # pyright: ignore[reportAssignmentType]
 
         centers, radii, colors = [], [], []
@@ -158,11 +153,8 @@ class FDArrowsObject(FDBufferObject):
     arrows_attr: str | None = None
 
     def build_soup(self) -> Soup:
-        # an arrow category is always added as a child of the FD parent, whose
-        # untyped compas `parent` property pyright infers as None
         parent = self.parent
         assert isinstance(parent, FDDatastructureObject)
-        # subclasses always set arrows_attr to a str before instantiation
         anchors, vectors, colors = getattr(parent, self.arrows_attr)()  # pyright: ignore[reportArgumentType]
 
         return arrows_buffer(
@@ -200,8 +192,6 @@ class FDGroupObject(ViewerSceneObject):
     """
 
     def __new__(cls, *args: Any, **kwargs: Any) -> "FDGroupObject":
-        # Bypass the SceneObject factory: the group wraps no data item,
-        # so there is nothing to dispatch on (same pattern as compas Group).
         return object.__new__(cls)
 
     def __init__(self, name: str, **kwargs: Any) -> None:
@@ -236,8 +226,6 @@ class FDObject(FDBufferObject):
 
     @property
     def fd_parent(self) -> "FDDatastructureObject":
-        # The element sits under a category group under the FD parent; the
-        # untyped compas `parent` property pyright infers as None.
         grandparent = self.parent.parent if self.parent else None
         assert isinstance(grandparent, FDDatastructureObject)
         return grandparent
@@ -248,8 +236,7 @@ class FDEdgeObject(FDObject):
     One edge of a force density datastructure, as a cylinder.
     """
 
-    # Narrows the base class's int | tuple[int, int] key to the edge key
-    # this subclass actually holds.
+    # Narrows the key type
     key: tuple[int, int]
 
     def build_soup(self) -> Soup:
@@ -270,8 +257,7 @@ class FDPointObject(FDObject):
     One point (node or vertex) of a force density datastructure, as a sphere.
     """
 
-    # Narrows the base class's int | tuple[int, int] key to the point key
-    # this subclass actually holds.
+    # Narrows the key type
     key: int
 
     def build_soup(self) -> Soup:
@@ -293,13 +279,11 @@ class FDArrowObject(FDObject):
 
     arrow_attr: str | None = None
 
-    # Narrows the base class's int | tuple[int, int] key to the point key
-    # this subclass actually holds.
+    # Narrows the key type
     key: int
 
     def build_soup(self) -> Soup:
         parent = self.fd_parent
-        # subclasses always set arrow_attr to a str before instantiation
         anchor, vector, color = getattr(parent, self.arrow_attr)(self.key)  # pyright: ignore[reportArgumentType]
 
         return arrows_buffer(
@@ -363,9 +347,7 @@ class FDDatastructureObject(ViewerSceneObject):
     points_name = "Points"
     point_name = "Point"
 
-    # The shared wireframe opacity for points, loads and reactions. Edges read
-    # their own ``edge_opacity``, which defaults to this unless ``edgeopacity``
-    # overrides it at add time.
+    # The opacity of points, loads and reactions, and the default of the edges
     default_opacity = 0.75
 
     shape_u = 16
@@ -397,17 +379,13 @@ class FDDatastructureObject(ViewerSceneObject):
         fuse: bool = False,
         **kwargs: Any,
     ) -> None:
-        # The pin kwarg used to bypass registry dispatch is not a scene kwarg.
+
         kwargs.pop("sceneobject_type", None)
         super().__init__(item=item, **kwargs)
 
-        # The scene registry always dispatches a real datastructure to this
-        # constructor; the Optional in the signature only matches the base
-        # class default.
         assert item is not None
         self.datastructure: FDNetwork | FDMesh = item
 
-        # Point and edge iterables, optionally filtered (defaults to all).
         self.points: list[int] = (
             list(points) if points is not None else list(self.point_keys())
         )
@@ -415,23 +393,15 @@ class FDDatastructureObject(ViewerSceneObject):
             list(edges) if edges is not None else list(self.datastructure.edges())
         )
 
-        # Connectivity is frozen at add time, like the soup topology: the
-        # point-edge adjacency is cached once so per-frame updates never
-        # re-derive it from the datastructure (Mesh.vertex_edges scans all
-        # mesh edges per call).
+        # The point-edge adjacency is cached once at construction
         self.adjacency = {point: list(self.point_edges(point)) for point in self.points}
 
-        # Style inputs, kept raw: semantic modes ("force", "fd", (min, max))
-        # are re-derived against the live datastructure on every update. The
-        # spec suffix keeps them apart from the computed per-element dicts
-        # (edge_color et al.) and from the plain floats the base class owns
-        # (pointsize et al.).
+        # Style inputs are kept raw and re-derived on every update
         self.pointcolor_spec = pointcolor
         self.edgecolor_spec = edgecolor
         self.pointsize_spec = pointsize
         self.edgewidth_spec = edgewidth
-        # Edges carry their own opacity so they can be made opaque over the
-        # faces; points, loads and reactions stay on the shared default.
+        # Edges carry their own opacity so they can be opaque over the faces
         self.edge_opacity = edgeopacity or self.default_opacity
         self.show_supports = show_supports if show_supports is not None else True
 
@@ -450,14 +420,11 @@ class FDDatastructureObject(ViewerSceneObject):
         self.point_size: dict[int, float]
         self.recompute()
 
-        # Candidate point lists of the arrow categories, frozen so the soup
-        # membership never changes across updates.
+        # The points of the arrow categories are frozen, like the soup membership
         self.load_points = list(self.points)
         self.reaction_points = [point for point in self.points if self.adjacency[point]]
 
-        # One child per shown category: a fused soup, or a group of
-        # per-element children. Scene backends may inject explicit None
-        # values for the show flags, which mean "default".
+        # One child per shown category: a fused soup or a group of elements
         self.fuse = fuse
         if show_edges or show_edges is None:
             self._add_category(
@@ -591,12 +558,11 @@ class FDDatastructureObject(ViewerSceneObject):
         self.edge_color = edge_colors(datastructure, self.edges, self.edgecolor_spec)
         self.edge_width = edge_widths(datastructure, self.edges, self.edgewidth_spec)
 
-        is_support = (
-            self.point_is_support if self.show_supports else (lambda key: False)
-        )
-        # point_colors treats a str spec as an unrecognized dict/Color and falls
-        # back to default
-        self.point_color = point_colors(self.points, is_support, self.pointcolor_spec)  # pyright: ignore[reportArgumentType]
+        supports = []
+        if self.show_supports:
+            supports = [point for point in self.points if self.point_is_support(point)]
+
+        self.point_color = point_colors(self.points, supports, self.pointcolor_spec)
         self.point_size = point_sizes(self.points, self.pointsize_spec)
 
     def load_arrows(self) -> tuple[list[list[float]], list[list[float]], list[RGBA]]:
@@ -720,9 +686,7 @@ class FDNetworkObject(FDDatastructureObject):
     points_name = "Nodes"
     point_name = "Node"
 
-    # Narrows the base class's FDNetwork | FDMesh attribute to the type this
-    # subclass actually holds, so the network-vocabulary accessors below
-    # type-check against the right datastructure.
+    # Narrows the datastructure type
     datastructure: FDNetwork
 
     def __init__(
@@ -734,10 +698,6 @@ class FDNetworkObject(FDDatastructureObject):
         show_nodes: bool | None = None,
         **kwargs: Any,
     ) -> None:
-        # Map the node vocabulary onto the neutral point parameters of the
-        # base. The scene backend injects the neutral names with explicit None
-        # values (meaning "default"), so they are popped and only kept when
-        # no node keyword takes precedence.
         points = kwargs.pop("points", None)
         pointcolor = kwargs.pop("pointcolor", None)
         pointsize = kwargs.pop("pointsize", None)
@@ -752,14 +712,12 @@ class FDNetworkObject(FDDatastructureObject):
         )
 
     def point_keys(self) -> list[int]:
-        # the data=False getter always yields plain node keys
         return self.datastructure.nodes()  # pyright: ignore[reportReturnType]
 
     def point_coordinates(self, key: int) -> list[float]:
         return self.datastructure.node_coordinates(key)
 
     def point_load(self, key: int) -> list[float]:
-        # the getter-mode call always returns a list
         return self.datastructure.node_load(key)  # pyright: ignore[reportReturnType]
 
     def point_reaction(self, key: int) -> list[float]:
@@ -792,9 +750,7 @@ class FDMeshObject(FDDatastructureObject):
 
     default_faceopacity = 1.0
 
-    # Narrows the base class's FDNetwork | FDMesh attribute to the type this
-    # subclass actually holds, so the vertex-vocabulary accessors below
-    # type-check against the right datastructure.
+    # Narrows the datastructure type
     datastructure: FDMesh
 
     def __init__(
@@ -809,10 +765,6 @@ class FDMeshObject(FDDatastructureObject):
         show_faces: bool = True,
         **kwargs: Any,
     ) -> None:
-        # Map the vertex vocabulary onto the neutral point parameters of the
-        # base. The scene backend injects the neutral names with explicit None
-        # values (meaning "default"), so they are popped and only kept when
-        # no vertex keyword takes precedence.
         points = kwargs.pop("points", None)
         pointcolor = kwargs.pop("pointcolor", None)
         pointsize = kwargs.pop("pointsize", None)
@@ -827,17 +779,10 @@ class FDMeshObject(FDDatastructureObject):
         )
 
         if show_faces or show_faces is None:
-            # Only forward a color when set, so the default surface shade (the
-            # compas mesh object's own default) is left untouched. facecolor
-            # rides the mesh object's **kwargs, so it is carried in a plain dict
-            # rather than passed by name.
             face_kwargs: dict[str, Any] = {}
             if facecolor is not None:
                 face_kwargs["facecolor"] = facecolor
 
-            # sceneobject_type pins the native mesh scene object: the FDMesh is
-            # registered with compas.scene, so an unpinned construction would
-            # dispatch right back to this class and recurse.
             faces = MeshObject(
                 item=item,
                 sceneobject_type=MeshObject,
@@ -851,15 +796,12 @@ class FDMeshObject(FDDatastructureObject):
             self.add(faces)
 
     def point_keys(self) -> list[int]:
-        # the data=False getter always yields plain vertex keys
         return self.datastructure.vertices()  # pyright: ignore[reportReturnType]
 
     def point_coordinates(self, key: int) -> list[float]:
-        # the getter-mode call always returns a list
         return self.datastructure.vertex_coordinates(key)
 
     def point_load(self, key: int) -> list[float]:
-        # the getter-mode call always returns a list
         return self.datastructure.vertex_load(key)  # pyright: ignore[reportReturnType]
 
     def point_reaction(self, key: int) -> list[float]:

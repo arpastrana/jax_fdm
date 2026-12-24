@@ -95,8 +95,7 @@ class LossPlotter:
         if not eq_kwargs:
             eq_kwargs = {"tmax": 1}
 
-        # The model is dense because the dense model supports vmapping and the
-        # sparse one does not
+        # Only the dense model supports vmapping for now
         model = EquilibriumModel(**eq_kwargs)
 
         equilibrium_vmap = vmap(model, in_axes=(0, None))
@@ -106,8 +105,6 @@ class LossPlotter:
         errors_all: dict[str, Float[Array, "iterations"]] = {}
 
         for error_term in self.loss.terms_error:
-            # structure is held out of the vmap (in_axes=None): it carries the
-            # element ordering each goal resolves against, not a batched operand.
             errors = vmap(error_term, in_axes=(0, None))(eq_states, self.structure)
             errors_all[error_term.name] = errors
 
