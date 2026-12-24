@@ -167,6 +167,14 @@ def test_edge_width_scalar_broadcasts(plotter, network):
 
     widths = np.atleast_1d(edge_collection(obj).get_linewidth())
     assert np.allclose(widths, 2.5)
+    # a solid line has no dash pattern
+    assert edge_collection(obj).get_linestyle()[0][1] is None
+
+
+def test_edge_style_dashes_the_edges(plotter, network):
+    obj = plotter.add(network, edgestyle="dashed")
+
+    assert edge_collection(obj).get_linestyle()[0][1] is not None
 
 
 def test_edge_width_dict_passes_through(plotter, network):

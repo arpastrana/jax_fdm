@@ -70,8 +70,8 @@ class FDPlotterObject(PlotterSceneObject):
     near, faded and thinned by their depth.
 
     Subclasses name the points in their own vocabulary: nodes on a network,
-    vertices on a mesh. The point markers are drawn for every point, whatever
-    the selection.
+    vertices on a mesh. The point markers, the loads and the reactions are drawn
+    for the selected points only.
     """
 
     # the resolved point colors, a property of each subclass
@@ -89,6 +89,7 @@ class FDPlotterObject(PlotterSceneObject):
         pointcolor: PointColorSpec = None,
         edgecolor: EdgeColorSpec = None,
         edgewidth: EdgeWidthSpec = None,
+        edgestyle: str | None = None,
         loadcolor: Color | None = None,
         loadscale: float | None = None,
         loadtol: float | None = None,
@@ -120,6 +121,7 @@ class FDPlotterObject(PlotterSceneObject):
         self.pointcolor_spec = pointcolor
         self.edgecolor_spec = edgecolor
         self.edgewidth_spec = edgewidth if edgewidth is not None else EDGE_WIDTH_2D
+        self.edge_style = edgestyle or "solid"
         self.show_supports = show_supports if show_supports is not None else True
 
         self.load_color = to_color(loadcolor) or COLOR_LOAD
@@ -388,6 +390,7 @@ class FDPlotterObject(PlotterSceneObject):
         collection = LineCollection(
             lines,
             linewidths=widths,
+            linestyles=self.edge_style,
             colors=colors,
             zorder=self.zorder + 10,
         )

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Added `PlotterCamera`.
+- Added the `edgestyle` argument of the plotter objects, a matplotlib line style such as `"dashed"` for all the edges of a network or a mesh.
 - Added the `camera` argument of `Plotter` to draw networks and meshes from any view, far to near. The far elements are faded and thinned by `depth_fade` and `depth_thin`. Supplying no `camera` preserves prior behavior.
 
 ### Changed
