@@ -9,8 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added `PlotterCamera`.
+- Added the `camera` argument of `Plotter` to draw networks and meshes from any view, far to near. The far elements are faded and thinned by `depth_fade` and `depth_thin`. Supplying no `camera` preserves prior behavior.
+
 ### Changed
 
+- The plotter scene objects draw their own markers, faces and labels instead of inheriting them from `compas_plotter`, so plan and camera views share one code path. This is to support plots "with depth".
+- An object's own transformation now also moves arrows and zoom extents.
+- The plotter objects read coordinates from the datastructure, so assigning `obj.node_xyz` or `obj.vertex_xyz` have no effect on a plot anymore.
 - Refreshed `.editorconfig` so editors agree with the pre-commit hooks: Python uses ruff's 88 columns, and the Markdown and `LICENSE` exceptions, which the whitespace and end-of-file hooks undo, are gone, as is the `[*.toml]` section that repeated the default.
 - Bumped `actions/checkout` from v4 to v7 and `actions/cache` from v4 to v6 in all four workflows. The v4 majors target Node 20, which the runners deprecate and already force onto Node 24.
 

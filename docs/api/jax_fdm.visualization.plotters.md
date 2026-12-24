@@ -17,6 +17,11 @@ histories recorded during optimization.
       heading_level: 2
 
 
+::: jax_fdm.visualization.plotters.camera.PlotterCamera
+    options:
+      heading_level: 2
+
+
 ::: jax_fdm.visualization.plotters.loss_plotter.LossPlotter
     options:
       heading_level: 2
