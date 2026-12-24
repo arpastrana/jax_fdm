@@ -23,7 +23,9 @@ class Plotter(CompasPlotter):
 
     Notes
     -----
-    Only force density networks and meshes follow the camera.
+    Only force density networks and meshes follow the camera. The depth effect
+    is applied when the plotter shows, saves or redraws. Objects stack in the
+    order they are added.
     """
 
     def __init__(
