@@ -67,9 +67,7 @@ class Viewer(CompasViewer):
             )
             config = Config(window=window, renderer=renderer)
 
-        # The sidebar constructs its object settings tab from the name in its
-        # module globals, so swapping the class in for the duration of the
-        # construction slots the force density readout into the native tab.
+        # The sidebar reads the settings class from its module globals, so swap it in
         sidebar = compas_viewer.components.sidebar
         native_setting = sidebar.ObjectSetting
         sidebar.ObjectSetting = FDObjectSetting
@@ -82,9 +80,7 @@ class Viewer(CompasViewer):
         self.renderer.buffer_manager = FastBufferManager()
         self._warned_unfused_on = False
 
-        # Clamp the window to the screen: the upstream centering math places
-        # an oversized window at a negative origin, which Qt warns about and
-        # snaps back to the primary screen.
+        # Clamp the window to the screen, since an oversized one lands off-screen
         rect = self.app.primaryScreen().availableGeometry()
         window = self.config.window
         if window.width > rect.width() or window.height > rect.height():
@@ -137,9 +133,7 @@ class Viewer(CompasViewer):
         return so that between-show ``add`` calls stay lightweight (no per-add
         buffer and sidebar rebuild).
         """
-        # On a re-show the GL context already exists (the first show created
-        # the render buffers via initializeGL, which does not run again), so
-        # the buffers must be rebuilt here for the repopulated scene.
+        # On a re-show the GL context exists already, so rebuild the buffers here
         if getattr(self.renderer, "_vao", None) is not None:
             self.renderer.makeCurrent()
             try:
@@ -203,16 +197,11 @@ class Viewer(CompasViewer):
             The created scene object.
         """
         if not isinstance(data, (FDMesh, FDNetwork)):
-            # COMPAS 2.x aliases ``Network`` to ``Graph``, so a plain network added
-            # as a reference wireframe would otherwise show up as "Graph" in the
-            # scene tree. Default its display name to "Network".
+            # COMPAS 2.x aliases Network to Graph, so name a plain network "Network"
             if isinstance(data, Graph) and "name" not in kwargs:
                 kwargs["name"] = "Network"
 
-            # compas_viewer's line width kwarg is ``linewidth`` (screen-space
-            # pixels); the ``edgewidth`` it inherits from compas.scene is stored
-            # but never consumed by the render pipeline. Alias it so ``edgewidth``
-            # is the one edge-width vocabulary across FD and plain adds alike.
+            # compas_viewer draws ``linewidth`` and ignores ``edgewidth``, so alias it
             if "edgewidth" in kwargs and "linewidth" not in kwargs:
                 kwargs["linewidth"] = kwargs.pop("edgewidth")
 

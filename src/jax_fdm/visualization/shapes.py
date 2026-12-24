@@ -9,8 +9,6 @@ from compas.geometry import Vector
 
 __all__ = ["Arrow"]
 
-# A discrete mesh vertex is an xyz triple; a face is a list of vertex indices,
-# or a 3-tuple of indices once the shape is triangulated.
 Vertex = list[float]
 Face = list[int] | tuple[int, int, int]
 
@@ -42,8 +40,8 @@ class Arrow(Shape):
 
     def __init__(
         self,
-        position: list[float] = [0, 0, 0],
-        direction: list[float] = [0, 0, 1],
+        position: list[float] = [0.0, 0.0, 0.0],
+        direction: list[float] = [0.0, 0.0, 1.0],
         head_portion: float = 0.3,
         head_width: float = 0.1,
         body_width: float = 0.02,

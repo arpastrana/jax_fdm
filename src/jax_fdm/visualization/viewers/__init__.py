@@ -11,9 +11,7 @@ if has_backend("compas_viewer"):
     from .scene_objects import register_viewer_scene_objects
     from .viewer import *  # noqa: F403
 
-    # Built-in plugin discovery must run first: compas only auto-discovers into
-    # an empty registry, and jax_fdm cannot register via plugins (discovery
-    # scans only compas* packages).
+    # Built-in plugin discovery must run first
     register_scene_objects()
     register_viewer_scene_objects()
 else:
