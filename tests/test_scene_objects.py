@@ -1,11 +1,5 @@
 """
-The update contract of the force density scene objects.
-
-The scene objects freeze topology at add time (soup membership, point-edge
-adjacency) and re-derive everything else from the live datastructure on
-``update()``. These tests pin cache coherence: after mutating geometry and
-updating, every category soup must equal the soup of a scene object built
-from scratch on the same datastructure.
+Tests of the force density scene objects of the 3D viewer.
 """
 
 import os
@@ -26,19 +20,31 @@ from jax_fdm.visualization.viewers.scene_objects import FDMeshObject  # noqa: E4
 from jax_fdm.visualization.viewers.scene_objects import FDNetworkObject  # noqa: E402
 from jax_fdm.visualization.viewers.sidebar import FDObjectSetting  # noqa: E402
 
-# Constructing a scene object lazily creates the process-wide compas_viewer
-# singleton. Create the jax_fdm wrapper first, so tests running later in the
-# same process (e.g. test_viewer_reuse.py) get the wrapper class and not a
-# bare compas_viewer.Viewer pinned under the shared singleton key.
+# Created first, so later test files find the jax_fdm wrapper as the viewer singleton
 VIEWER = Viewer(width=400, height=300)
+
+STYLE_KWARGS = {
+    "edgecolor": "force",
+    "edgewidth": (0.05, 0.25),
+    "show_loads": True,
+    "show_reactions": True,
+}
+NETWORK_KWARGS = {"show_nodes": True, **STYLE_KWARGS}
+MESH_KWARGS = {"show_vertices": True, **STYLE_KWARGS}
+
+# ==========================================================================
+# Fixtures
+# ==========================================================================
 
 
 @pytest.fixture
 def network():
+    """
+    A chain of three edges with a load on node 1 and a reaction on node 0.
+    """
     network = FDNetwork()
-    for key, (x, y, z) in enumerate(
-        [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (2.0, 0.0, 1.0), (3.0, 0.0, 0.0)],
-    ):
+    points = [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (2.0, 0.0, 1.0), (3.0, 0.0, 0.0)]
+    for key, (x, y, z) in enumerate(points):
         network.add_node(key=key, x=x, y=y, z=z)
     for u, v in [(0, 1), (1, 2), (2, 3)]:
         network.add_edge(u, v)
@@ -48,124 +54,42 @@ def network():
     network.node_support(3)
     network.node_load(1, [0.0, 0.0, -1.0])
     network.node_attributes(0, names=("rx", "ry", "rz"), values=(0.5, 0.0, 0.5))
+
     return network
 
 
 @pytest.fixture
 def mesh():
-    mesh = FDMesh.from_vertices_and_faces(
-        [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (1.0, 1.0, 0.0), (0.0, 1.0, 0.0)],
-        [[0, 1, 2, 3]],
-    )
+    """
+    A single quad with a load on vertex 2 and a reaction on vertex 0.
+    """
+    points = [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (1.0, 1.0, 0.0), (0.0, 1.0, 0.0)]
+    mesh = FDMesh.from_vertices_and_faces(points, [[0, 1, 2, 3]])
     mesh.vertex_support(0)
     mesh.vertex_load(2, [0.0, 0.0, -1.0])
     mesh.vertex_attributes(0, names=("rx", "ry", "rz"), values=(0.3, 0.0, 0.4))
     for edge in mesh.edges():
         mesh.edge_forcedensity(edge, -1.0)
         mesh.edge_attribute(edge, "force", -1.0)
+
     return mesh
 
 
-STYLE_KWARGS = {
-    "edgecolor": "force",
-    "edgewidth": (0.05, 0.25),
-    "show_loads": True,
-    "show_reactions": True,
-}
-
-# Each datastructure styles its points in its own vocabulary.
-NETWORK_KWARGS = {"show_nodes": True, **STYLE_KWARGS}
-MESH_KWARGS = {"show_vertices": True, **STYLE_KWARGS}
+# ==========================================================================
+# Helpers
+# ==========================================================================
 
 
-def category_soups(obj):
-    return {
-        child.name: child.build_soup()
-        for child in obj.children
-        if hasattr(child, "build_soup")
-    }
-
-
-def category_groups(obj):
-    return {
-        child.name: child for child in obj.children if isinstance(child, FDGroupObject)
-    }
-
-
-def category_candidates(obj):
+def build_object(datastructure, is_fused=False):
     """
-    The candidate keys of every category, in fused soup order.
+    Build the scene object of a datastructure with its points and arrows shown.
     """
-    return {
-        "Edges": obj.edges,
-        obj.points_name: obj.points,
-        "Reactions": obj.reaction_points,
-        "Loads": obj.load_points,
-    }
+    if isinstance(datastructure, FDMesh):
+        kwargs = {"item": datastructure, "fuse": is_fused, **MESH_KWARGS}
+        return FDMeshObject(context="Viewer", **kwargs)
 
-
-def fused_slots(fused_obj):
-    """
-    The fused category soups, split into one equal block per candidate key.
-
-    Every element of a category renders the same template, so the fused soup
-    is the per-key blocks concatenated in candidate order.
-    """
-    candidates = category_candidates(fused_obj)
-
-    slots = {}
-    for name, (positions, colors) in category_soups(fused_obj).items():
-        keys = candidates[name]
-        slots[name] = {
-            key: (block, colorblock)
-            for key, block, colorblock in zip(
-                keys,
-                np.split(positions, len(keys)),
-                np.split(colors, len(keys)),
-            )
-        }
-    return slots
-
-
-def assert_elements_match_fused_slots(unfused_obj, fused_obj):
-    """
-    Every element child's soup must equal its slot of the fused category soup.
-    """
-    slots = fused_slots(fused_obj)
-    groups = category_groups(unfused_obj)
-    assert groups.keys() == slots.keys()
-
-    for name, group in groups.items():
-        for child in group.children:
-            positions, colors = child.build_soup()
-            expected_positions, expected_colors = slots[name][child.key]
-            np.testing.assert_array_equal(
-                positions,
-                expected_positions,
-                err_msg=child.name,
-            )
-            np.testing.assert_array_equal(colors, expected_colors, err_msg=child.name)
-
-
-def assert_update_matches_rebuild(factory, datastructure, move):
-    """
-    After mutating geometry and updating, every category soup must equal
-    the soup of a scene object built from scratch.
-    """
-    obj = factory()
-
-    move(datastructure)
-    obj.update()
-
-    fresh = factory()
-
-    stale, rebuilt = category_soups(obj), category_soups(fresh)
-    assert stale.keys() == rebuilt.keys()
-    assert stale, "no category soups collected: expected a fused scene object"
-
-    for name in rebuilt:
-        for got, expected in zip(stale[name], rebuilt[name]):
-            np.testing.assert_array_equal(got, expected, err_msg=name)
+    kwargs = {"item": datastructure, "fuse": is_fused, **NETWORK_KWARGS}
+    return FDNetworkObject(context="Viewer", **kwargs)
 
 
 def move_network(network):
@@ -182,107 +106,161 @@ def move_mesh(mesh):
     mesh.edge_attribute((0, 1), "force", 2.0)
 
 
-def test_network_update_matches_rebuild(network):
-    assert_update_matches_rebuild(
-        lambda: FDNetworkObject(
-            item=network,
-            context="Viewer",
-            fuse=True,
-            **NETWORK_KWARGS,
-        ),
-        network,
-        move_network,
-    )
+def category_soups(obj):
+    """
+    The soup of every fused category child, by name.
+    """
+    children = [child for child in obj.children if hasattr(child, "build_soup")]
+    soups = {child.name: child.build_soup() for child in children}
+
+    return soups
 
 
-def test_mesh_update_matches_rebuild(mesh):
-    assert_update_matches_rebuild(
-        lambda: FDMeshObject(item=mesh, context="Viewer", fuse=True, **MESH_KWARGS),
-        mesh,
-        move_mesh,
-    )
+def category_groups(obj):
+    """
+    The group of every per-element category, by name.
+    """
+    children = [child for child in obj.children if isinstance(child, FDGroupObject)]
+    groups = {child.name: child for child in children}
+
+    return groups
+
+
+def fused_slots(obj):
+    """
+    The fused soup of every category, split into one block per element key.
+    """
+    candidates = {
+        "Edges": obj.edges,
+        obj.points_name: obj.points,
+        "Reactions": obj.reaction_points,
+        "Loads": obj.load_points,
+    }
+
+    slots = {}
+    for name, (positions, colors) in category_soups(obj).items():
+        keys = candidates[name]
+        blocks = zip(np.split(positions, len(keys)), np.split(colors, len(keys)))
+        slots[name] = dict(zip(keys, blocks))
+
+    return slots
+
+
+def assert_elements_match_slots(unfused, fused):
+    """
+    Check the soup of every element child against its slot of the fused soup.
+    """
+    slots = fused_slots(fused)
+    groups = category_groups(unfused)
+    assert groups.keys() == slots.keys()
+
+    for name, group in groups.items():
+        for child in group.children:
+            positions, colors = child.build_soup()
+            positions_fused, colors_fused = slots[name][child.key]
+            np.testing.assert_array_equal(positions, positions_fused, child.name)
+            np.testing.assert_array_equal(colors, colors_fused, child.name)
+
+
+def faces_child(obj):
+    return next(child for child in obj.children if child.name == "Faces")
+
+
+def edge_children(obj):
+    return category_groups(obj)["Edges"].children
+
+
+# ==========================================================================
+# Update
+# ==========================================================================
+
+
+def test_fused_update_matches_rebuild(network, mesh):
+    """
+    After a move and an update, every fused soup equals that of a new object.
+    """
+    for datastructure, move in ((network, move_network), (mesh, move_mesh)):
+        obj = build_object(datastructure, is_fused=True)
+
+        move(datastructure)
+        obj.update()
+        fresh = build_object(datastructure, is_fused=True)
+
+        updated, rebuilt = category_soups(obj), category_soups(fresh)
+        assert updated
+        assert updated.keys() == rebuilt.keys()
+        for name in rebuilt:
+            for got, expected in zip(updated[name], rebuilt[name]):
+                np.testing.assert_array_equal(got, expected, err_msg=name)
 
 
 def test_unfused_elements_match_fused_soups(network, mesh):
-    """
-    Fused and per-element render paths must be vertex-identical: every
-    element child's soup equals its slot of the fused category soup.
-    """
-    for cls, datastructure, kwargs in (
-        (FDNetworkObject, network, NETWORK_KWARGS),
-        (FDMeshObject, mesh, MESH_KWARGS),
-    ):
-        unfused = cls(item=datastructure, context="Viewer", **kwargs)
-        fused = cls(item=datastructure, context="Viewer", fuse=True, **kwargs)
-        assert_elements_match_fused_slots(unfused, fused)
+    for datastructure in (network, mesh):
+        unfused = build_object(datastructure)
+        fused = build_object(datastructure, is_fused=True)
+
+        assert_elements_match_slots(unfused, fused)
 
 
 def test_unfused_update_matches_rebuild(network, mesh):
     """
-    After mutating geometry and updating, every element child's soup must
-    equal its slot of a fused scene object built from scratch (element
-    membership is frozen at add, so pruning is not re-evaluated).
+    After a move and an update, every element soup equals its fused slot anew.
     """
-    for cls, datastructure, kwargs, move in (
-        (FDNetworkObject, network, NETWORK_KWARGS, move_network),
-        (FDMeshObject, mesh, MESH_KWARGS, move_mesh),
-    ):
-        unfused = cls(item=datastructure, context="Viewer", **kwargs)
+    for datastructure, move in ((network, move_network), (mesh, move_mesh)):
+        unfused = build_object(datastructure)
 
         move(datastructure)
         unfused.update()
+        fused = build_object(datastructure, is_fused=True)
 
-        fresh_fused = cls(item=datastructure, context="Viewer", fuse=True, **kwargs)
-        assert_elements_match_fused_slots(unfused, fresh_fused)
+        assert_elements_match_slots(unfused, fused)
+
+
+# ==========================================================================
+# Scene tree
+# ==========================================================================
 
 
 def test_unfused_tree_shape(network):
     """
-    The default scene object is a three-level tree: parent, one group per
-    category, one named child per element. Arrows below tolerance at add
-    time are pruned.
+    The object is a tree of one group per category and one child per element.
     """
-    obj = FDNetworkObject(item=network, context="Viewer", **NETWORK_KWARGS)
-
+    obj = build_object(network)
     groups = category_groups(obj)
     assert set(groups) == {"Edges", "Nodes", "Loads", "Reactions"}
 
-    assert [child.key for child in groups["Edges"].children] == obj.edges
-    assert [child.key for child in groups["Nodes"].children] == obj.points
-    assert [child.name for child in groups["Edges"].children] == [
-        f"Edge {edge}" for edge in obj.edges
-    ]
-    assert [child.name for child in groups["Nodes"].children] == [
-        f"Node {node}" for node in obj.points
-    ]
+    edges = groups["Edges"].children
+    nodes = groups["Nodes"].children
+    assert [child.key for child in edges] == obj.edges
+    assert [child.key for child in nodes] == obj.points
+    assert [child.name for child in edges] == [f"Edge {edge}" for edge in obj.edges]
+    assert [child.name for child in nodes] == [f"Node {node}" for node in obj.points]
 
-    # Only node 1 is loaded; only node 0 carries a reaction above tolerance.
+    # arrows below tolerance at add time are pruned
     assert [child.name for child in groups["Loads"].children] == ["Load 1"]
     assert [child.name for child in groups["Reactions"].children] == ["Reaction 0"]
 
     for group in groups.values():
-        for child in group.children:
-            assert child.fd_parent is obj
+        assert all(child.fd_parent is obj for child in group.children)
 
 
 def test_sidebar_readout_installed_and_populates(network):
     """
-    The viewer installs the force density object settings tab, and selecting
-    an element child populates it with a read-only attribute tree.
+    Selecting an element child fills the sidebar with its attributes.
     """
-    assert isinstance(VIEWER.ui.sidebar.object_setting, FDObjectSetting)
+    setting = VIEWER.ui.sidebar.object_setting
+    assert isinstance(setting, FDObjectSetting)
 
     obj = VIEWER.add(network, **NETWORK_KWARGS)
-    setting = VIEWER.ui.sidebar.object_setting
-
-    edge_child = category_groups(obj)["Edges"].children[0]
+    edge_child = edge_children(obj)[0]
     edge_child.is_selected = True
     try:
         setting.update()
         form = setting.children[0]
         nodes = [node for node in form.tree.traverse() if not node.is_root]
-        assert nodes[0].name == "Edge"
         attributes = {node.name: node.attributes.get("value") for node in nodes[1:]}
+
+        assert nodes[0].name == "Edge"
         assert set(attributes) == {"key", "q", "force", "length"}
         assert attributes["key"] == "(0, 1)"
         assert attributes["q"] == "-1"
@@ -291,11 +269,12 @@ def test_sidebar_readout_installed_and_populates(network):
         VIEWER.clear()
 
 
+# ==========================================================================
+# Points
+# ==========================================================================
+
+
 def test_point_kwargs_speak_the_datastructure_vocabulary(network, mesh):
-    """
-    A network styles its points as nodes, a mesh as vertices; the vocabulary
-    maps onto the shared point state and spawns the sphere category child.
-    """
     obj = FDNetworkObject(item=network, context="Viewer", show_nodes=True, nodesize=0.4)
     assert all(size == 0.4 for size in obj.point_size.values())
     assert "Nodes" in {child.name for child in obj.children}
@@ -305,11 +284,7 @@ def test_point_kwargs_speak_the_datastructure_vocabulary(network, mesh):
     assert "Vertices" in {child.name for child in obj.children}
 
 
-def test_point_filter_speaks_the_datastructure_vocabulary(network, mesh):
-    """
-    The nodes/vertices keyword restricts the tracked points, and with them the
-    candidate points of the load and reaction arrow categories.
-    """
+def test_point_filter_selects_the_arrows(network, mesh):
     obj = FDNetworkObject(item=network, context="Viewer", nodes=[0, 1])
     assert obj.points == [0, 1]
     assert obj.load_points == [0, 1]
@@ -322,24 +297,20 @@ def test_point_filter_speaks_the_datastructure_vocabulary(network, mesh):
 
 
 def test_adjacency_is_frozen_and_complete(network, mesh):
-    for obj in (
-        FDNetworkObject(item=network, context="Viewer"),
-        FDMeshObject(item=mesh, context="Viewer"),
-    ):
+    for datastructure in (network, mesh):
+        obj = build_object(datastructure)
+
         assert set(obj.adjacency) == set(obj.points)
         for point, edges in obj.adjacency.items():
             assert sorted(edges) == sorted(obj.point_edges(point))
 
 
-def faces_child(obj):
-    return next(child for child in obj.children if child.name == "Faces")
+# ==========================================================================
+# Faces
+# ==========================================================================
 
 
 def test_facecolor_reaches_the_faces_surface(mesh):
-    """
-    A per-face color map lands on the inner faces object, so the surface
-    paints per face instead of one flat shade.
-    """
     facecolor = {face: Color.red() for face in mesh.faces()}
     obj = FDMeshObject(item=mesh, context="Viewer", facecolor=facecolor)
 
@@ -348,46 +319,39 @@ def test_facecolor_reaches_the_faces_surface(mesh):
     assert all(color.rgb == Color.red().rgb for color in colors.values())
 
 
-def test_facecolor_default_leaves_the_surface_unstyled(mesh):
-    """
-    Without a facecolor the inner faces object carries no per-face override,
-    so it falls back to the backend's default surface shade.
-    """
+def test_facecolor_defaults_to_no_override(mesh):
     obj = FDMeshObject(item=mesh, context="Viewer")
+
     assert len(faces_child(obj).facecolor) == 0
 
 
-def edge_children(obj):
-    return category_groups(obj)["Edges"].children
+# ==========================================================================
+# Edge opacity
+# ==========================================================================
 
 
 def test_edgeopacity_reaches_the_edges(network, mesh):
-    """
-    edgeopacity lands on the edge category children of both a network and a
-    mesh, so the wireframe can read opaque over the faces.
-    """
     for item, cls in ((network, FDNetworkObject), (mesh, FDMeshObject)):
         obj = cls(item=item, context="Viewer", edgeopacity=1.0)
+
         assert obj.edge_opacity == 1.0
         assert all(child.opacity == 1.0 for child in edge_children(obj))
 
 
-def test_edgeopacity_default_and_leaves_other_categories(network, mesh):
-    """
-    Without edgeopacity the edges fall back to the shared wireframe default,
-    and every non-edge category keeps that default regardless.
-    """
+def test_edgeopacity_leaves_the_other_categories(network, mesh):
     for item, cls in ((network, FDNetworkObject), (mesh, FDMeshObject)):
         obj = cls(item=item, context="Viewer", show_points=True, edgeopacity=0.3)
         assert obj.edge_opacity == 0.3
 
-        groups = category_groups(obj)
-        for name, group in groups.items():
-            if name == "Edges":
-                continue
-            for child in group.children:
-                assert child.opacity == obj.default_opacity
+        for name, group in category_groups(obj).items():
+            if name != "Edges":
+                opacities = [child.opacity for child in group.children]
+                assert all(opacity == obj.default_opacity for opacity in opacities)
 
-        default = cls(item=item, context="Viewer")
-        assert default.edge_opacity == default.default_opacity
-        assert all(child.opacity == 0.75 for child in edge_children(default))
+
+def test_edgeopacity_defaults_to_the_shared_opacity(network, mesh):
+    for item, cls in ((network, FDNetworkObject), (mesh, FDMeshObject)):
+        obj = cls(item=item, context="Viewer")
+
+        assert obj.edge_opacity == obj.default_opacity
+        assert all(child.opacity == 0.75 for child in edge_children(obj))
