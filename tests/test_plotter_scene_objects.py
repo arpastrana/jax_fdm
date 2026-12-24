@@ -114,7 +114,7 @@ def load_tips(obj: FDPlotterObject) -> list[list[float]]:
     """
     The tip of every load arrow.
     """
-    anchors, vectors = obj._load_arrow_data()
+    anchors, vectors = obj._load_arrow_data(obj.view_xyz())
     tips = [add_vectors(anchor, vector) for anchor, vector in zip(anchors, vectors)]
 
     return tips
@@ -269,7 +269,7 @@ def test_reaction_arrows_clear_the_node_markers(plotter, network):
     obj = plotter.add(network, show_nodes=True)
 
     # the arch is compressive, so the reaction arrow points at its support
-    anchors, vectors = obj._reaction_arrow_data()
+    anchors, vectors = obj._reaction_arrow_data(obj.view_xyz())
     tip = add_vectors(anchors[0], vectors[0])
     gap = dist(tip, network.node_coordinates(0))
     assert gap == pytest.approx(obj.point_marker_radius())
@@ -383,6 +383,7 @@ def test_camera_fades_and_shrinks_the_far_markers(plotter, network):
     side = Rotation.from_axis_and_angle([0.0, 1.0, 0.0], 0.5 * pi)
     plotter.camera = PlotterCamera(side, depth_fade=1.0, depth_thin=0.5)
     obj = plotter.add(network, show_nodes=True, show_loads=False, show_reactions=False)
+    plotter.redraw()
 
     (markers,) = patch_collections(obj)
     colors = to_rgba_array(markers.get_facecolor())[:, :3]

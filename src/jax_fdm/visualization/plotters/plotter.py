@@ -45,9 +45,8 @@ class Plotter(CompasPlotter):
             The far and the near depth, both zero without datastructures.
         """
         depths = []
-        for sceneobject in self.sceneobjects:
-            if isinstance(sceneobject, FDPlotterObject):
-                depths += sceneobject.view_depths()
+        for sceneobject in self._view_objects():
+            depths += sceneobject.view_depths()
         if not depths:
             return (0.0, 0.0)
         depth_range = (min(depths), max(depths))
@@ -75,11 +74,43 @@ class Plotter(CompasPlotter):
         self._redraw_view()
         super().save(filepath, **kwargs)
 
+    def redraw(self, pause: float | None = None) -> None:
+        """
+        Redraw all objects and refresh the canvas.
+
+        Parameters
+        ----------
+        pause :
+            The seconds to pause after redrawing, if any.
+        """
+        self._apply_depth()
+        super().redraw(pause)
+
     def _redraw_view(self) -> None:
         """
-        Redraw the objects so they show the current camera and depth range.
+        Redraw the objects that follow the camera, so they show it as it is.
         """
         if self.camera is None:
             return
-        for sceneobject in self.sceneobjects:
+        self._apply_depth()
+        for sceneobject in self._view_objects():
             sceneobject.redraw()
+
+    def _apply_depth(self) -> None:
+        """
+        Give the depth range of the scene to the objects that follow the camera.
+        """
+        depth_range = (0.0, 0.0)
+        if self.camera is not None:
+            depth_range = self.depth_range()
+        for sceneobject in self._view_objects():
+            sceneobject.depth_range = depth_range
+
+    def _view_objects(self) -> list[FDPlotterObject]:
+        """
+        The objects that follow the camera.
+        """
+        sceneobjects = self.sceneobjects
+        objects = [obj for obj in sceneobjects if isinstance(obj, FDPlotterObject)]
+
+        return objects

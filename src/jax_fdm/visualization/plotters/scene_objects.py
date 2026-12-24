@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from math import hypot
+from operator import itemgetter
 from typing import Any
 from typing import TypeVar
 
@@ -136,9 +137,7 @@ class FDPlotterObject(PlotterSceneObject):
 
         self.show_edges = show_edges if show_edges is not None else True
 
-        # the depth settings of the camera and the scene, resolved every draw
-        self.depth_fade = 0.0
-        self.depth_thin = 0.0
+        # the depth range of the scene, set by the plotter when it redraws
         self.depth_range = (0.0, 0.0)
 
     # ==========================================================================
@@ -228,14 +227,14 @@ class FDPlotterObject(PlotterSceneObject):
         self,
         origins: list[list[float]],
         vectors: list[list[float]],
+        view_origins: list[list[float]],
     ) -> list[list[float]]:
         """
         Map vectors at points of the datastructure to their extents in the view.
         """
         tips = [add_vectors(origin, vector) for origin, vector in zip(origins, vectors)]
-        origins = self.view_points(origins)
         tips = self.view_points(tips)
-        extents = [subtract_vectors(tip, xyz) for tip, xyz in zip(tips, origins)]
+        extents = [subtract_vectors(tip, xyz) for tip, xyz in zip(tips, view_origins)]
         # under a camera, an arrow is sized by what shows of it on screen
         if self.camera is not None:
             extents = [[x, y, 0.0] for x, y, _ in extents]
@@ -257,14 +256,14 @@ class FDPlotterObject(PlotterSceneObject):
         """
         The 2D extents of the points and the arrows, for the plotter zoom.
         """
-        points = [self.point_coordinates(point) for point in self.points]
-        data = [xyz[:2] for xyz in self.view_points(points)]
+        view_xyz = self.view_xyz()
+        data = [view_xyz[point][:2] for point in self.points]
 
         categories = []
         if self.show_loads:
-            categories.append(self._load_arrow_data())
+            categories.append(self._load_arrow_data(view_xyz))
         if self.show_reactions:
-            categories.append(self._reaction_arrow_data())
+            categories.append(self._reaction_arrow_data(view_xyz))
 
         for anchors, vectors in categories:
             for anchor, vector in zip(anchors, vectors):
@@ -284,23 +283,6 @@ class FDPlotterObject(PlotterSceneObject):
     # ==========================================================================
     # Depth
     # ==========================================================================
-
-    def resolve_depth(self) -> None:
-        """
-        Read the depth settings of the camera and the depth range of the scene.
-
-        Without a camera all are zero, which leaves every element as it is.
-        """
-        camera = self.camera
-        if camera is None:
-            self.depth_fade = 0.0
-            self.depth_thin = 0.0
-            self.depth_range = (0.0, 0.0)
-            return
-
-        self.depth_fade = camera.depth_fade
-        self.depth_thin = camera.depth_thin
-        self.depth_range = self.plotter.depth_range()  # pyright: ignore[reportAttributeAccessIssue]
 
     def depth_ratio(self, depth: float) -> float:
         """
@@ -325,7 +307,7 @@ class FDPlotterObject(PlotterSceneObject):
         """
         ratios = [self.depth_ratio(depth) for depth in depths]
         pairs = zip(elements, ratios)
-        elements_sorted = sorted(pairs, key=lambda pair: pair[1], reverse=True)
+        elements_sorted = sorted(pairs, key=itemgetter(1), reverse=True)
 
         return elements_sorted
 
@@ -333,7 +315,8 @@ class FDPlotterObject(PlotterSceneObject):
         """
         Blend a color into the plotter background by its depth ratio.
         """
-        fade = self.depth_fade * ratio
+        camera = self.camera
+        fade = camera.depth_fade * ratio if camera is not None else 0.0
         red, green, blue, alpha = mcolors.to_rgba(self.plotter.bgcolor)
 
         if not alpha:
@@ -350,7 +333,11 @@ class FDPlotterObject(PlotterSceneObject):
         """
         Shrink a width or a radius by its depth ratio.
         """
-        return size * (1.0 - self.depth_thin * ratio)
+        camera = self.camera
+        if camera is None:
+            return size
+
+        return size * (1.0 - camera.depth_thin * ratio)
 
     # ==========================================================================
     # Draw
@@ -361,7 +348,6 @@ class FDPlotterObject(PlotterSceneObject):
         Draw the datastructure and its load and reaction arrows.
         """
         self.resolve_style()
-        self.resolve_depth()
         view_xyz = self.view_xyz()
 
         self._draw_faces(view_xyz)
@@ -372,11 +358,11 @@ class FDPlotterObject(PlotterSceneObject):
         self._draw_labels(view_xyz)
 
         if self.show_loads:
-            anchors, vectors = self._load_arrow_data()
+            anchors, vectors = self._load_arrow_data(view_xyz)
             self._draw_arrows(anchors, vectors, self.load_color)
 
         if self.show_reactions:
-            anchors, vectors = self._reaction_arrow_data()
+            anchors, vectors = self._reaction_arrow_data(view_xyz)
             self._draw_arrows(anchors, vectors, self.reaction_color)
 
         return self._mpl_objects
@@ -513,22 +499,27 @@ class FDPlotterObject(PlotterSceneObject):
         self.axes.add_collection(collection)
         self._mpl_objects.append(collection)
 
-    def _load_arrow_data(self) -> tuple[list[list[float]], list[list[float]]]:
+    def _load_arrow_data(
+        self,
+        view_xyz: dict[int, list[float]],
+    ) -> tuple[list[list[float]], list[list[float]]]:
         """
         The screen anchor and vector of the load arrow at every point.
 
         The arrows clear the point markers by their radius.
         """
         origins = [self.point_coordinates(point) for point in self.points]
+        anchors = [view_xyz[point] for point in self.points]
         loads = [self.point_load(point) for point in self.points]
-        clearances = [self.point_marker_radius()] * len(origins)
+        loads = self.view_vectors(origins, loads, anchors)
+        clearances = [self.point_marker_radius()] * len(anchors)
 
-        loads = self.view_vectors(origins, loads)
-        origins = self.view_points(origins)
+        return load_arrows(anchors, loads, clearances, self.load_scale, self.load_tol)
 
-        return load_arrows(origins, loads, clearances, self.load_scale, self.load_tol)
-
-    def _reaction_arrow_data(self) -> tuple[list[list[float]], list[list[float]]]:
+    def _reaction_arrow_data(
+        self,
+        view_xyz: dict[int, list[float]],
+    ) -> tuple[list[list[float]], list[list[float]]]:
         """
         The screen anchor and vector of the reaction arrow at every connected point.
 
@@ -536,18 +527,17 @@ class FDPlotterObject(PlotterSceneObject):
         """
         points = [point for point in self.points if self.adjacency[point]]
         origins = [self.point_coordinates(point) for point in points]
+        anchors = [view_xyz[point] for point in points]
         reactions = [self.point_reaction(point) for point in points]
+        reactions = self.view_vectors(origins, reactions, anchors)
         forces = [
             [self.datastructure.edge_force(edge) for edge in self.adjacency[point]]
             for point in points
         ]
-        clearances = [self.point_marker_radius()] * len(origins)
-
-        reactions = self.view_vectors(origins, reactions)
-        origins = self.view_points(origins)
+        clearances = [self.point_marker_radius()] * len(anchors)
 
         return reaction_arrows(
-            origins,
+            anchors,
             reactions,
             forces,
             self.reaction_scale,

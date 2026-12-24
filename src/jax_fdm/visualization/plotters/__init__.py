@@ -6,7 +6,7 @@ from jax_fdm.visualization.backends import null_viewer
 from .camera import *  # noqa: F403
 from .loss_plotter import *  # noqa: F403
 
-# The 2D plotter builds on compas_plotter, an optional dependency.
+# The 2D plotter builds on compas_plotter, an optional dependency
 if has_backend("compas_plotter"):
     from compas.scene.context import register_scene_objects
 
