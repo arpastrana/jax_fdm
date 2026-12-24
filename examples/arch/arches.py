@@ -1,5 +1,8 @@
+from math import radians
+
 # compas
 from compas.colors import ColorMap
+from compas.geometry import Rotation
 from compas.geometry import Translation
 
 # jax_fdm
@@ -10,7 +13,8 @@ from jax_fdm.losses import Loss
 from jax_fdm.losses import SquaredError
 from jax_fdm.optimization import SLSQP
 from jax_fdm.parameters import EdgeForceDensityParameter
-from jax_fdm.visualization import Viewer
+from jax_fdm.visualization import Plotter
+from jax_fdm.visualization import PlotterCamera
 
 # ==============================================================================
 # Initial parameters
@@ -76,9 +80,9 @@ for vertical_comp in vertical_comps:
         NodeResidualDirectionGoal(num_segments, target=[1.0, 0.0, -vertical_comp]),
     )
 
-    # ==========================================================================
+    # ==============================================================================
     # Optimization
-    # ==========================================================================
+    # =============================================================================
 
     constrained_network = constrained_fdm(
         network,
@@ -92,10 +96,25 @@ for vertical_comp in vertical_comps:
     constrained_networks.append(constrained_network)
 
 # ==============================================================================
-# Instantiate viewer
+# Define the view
 # ==============================================================================
 
-viewer = Viewer(show_grid=True)
+# the camera looks from the side and slightly from above
+azimuth = 35.0
+elevation = 20.0
+
+tilt = Rotation.from_axis_and_angle([1.0, 0.0, 0.0], radians(elevation - 90.0))
+spin = Rotation.from_axis_and_angle([0.0, 0.0, 1.0], radians(-azimuth))
+view = tilt * spin
+
+# the far arches fade into the background and thin out
+camera = PlotterCamera(view, depth_fade=0.25, depth_thin=0.7)
+
+# ==============================================================================
+# Instantiate plotter
+# ==============================================================================
+
+plotter = Plotter(figsize=(8, 5), camera=camera)
 
 # color map
 cmap = ColorMap.from_mpl("viridis")
@@ -105,16 +124,18 @@ cmap = ColorMap.from_mpl("viridis")
 # ==============================================================================
 
 for idx, c_network in enumerate(constrained_networks):
-    # equilibrated arch
     color = cmap(1.0 - idx / len(constrained_networks))
-
-    t_vector = [0.0, -idx, 0.0]
     T = Translation.from_vector([0.0, -idx, 0.0])
-
-    # constrained arch
     c_network = c_network.transformed(T)
 
-    viewer.add(c_network, edgewidth=(0.01, 0.15), edgecolor=color, reactionscale=0.5)
+    plotter.add(
+        c_network,
+        show_nodes=True,
+        edgewidth=(0.5, 5),
+        edgecolor=color,
+        reactionscale=0.3,
+    )
 
 # show le crème
-viewer.show()
+plotter.zoom_extents()
+plotter.show()
