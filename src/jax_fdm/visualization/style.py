@@ -1,4 +1,3 @@
-from collections.abc import Callable
 from math import fabs
 
 from compas.colors import Color
@@ -34,18 +33,14 @@ __all__ = [
 # Type aliases
 # ==========================================================================
 
-# Per-element style maps: an edge is keyed by its (u, v) node pair, a point (a
-# node or a vertex) or a face by a single key. These are the shapes the style
-# functions return and the scene objects store.
+# Per-element style maps, keyed by edge, point or face
 EdgeColors = dict[tuple[int, int], Color]
 EdgeWidths = dict[tuple[int, int], float]
 FaceColors = dict[int, Color]
 PointColors = dict[int, Color]
 PointSizes = dict[int, float]
 
-# User-facing style specs: a single value broadcast to every element, a
-# per-element map, a semantic string mode (e.g. "fd"/"force" for edges), an
-# edge-width (low, high) range, or None to fall back to the defaults.
+# User-facing style specs: one value, a per-element map, a mode or None
 EdgeColorSpec = Color | EdgeColors | str | None
 EdgeWidthSpec = float | EdgeWidths | tuple[float, float] | None
 FaceColorSpec = Color | FaceColors | None
@@ -205,8 +200,8 @@ def edge_widths(
 
 def point_colors(
     points: list[int],
-    is_support: Callable[[int], bool],
-    color: Color | PointColors | None = None,
+    supports: list[int],
+    color: PointColorSpec = None,
     default: Color | None = None,
 ) -> PointColors:
     """
@@ -216,8 +211,8 @@ def point_colors(
     ----------
     points :
         The points to color.
-    is_support :
-        The support predicate of the datastructure.
+    supports :
+        The points to color as supports.
     color :
         A single color to broadcast or a per-point dict. If None, free points take
         the default and supports turn green.
@@ -237,8 +232,12 @@ def point_colors(
         return {point: color for point in points}
 
     default = default if default is not None else COLOR_POINT
+    supports_set = set(supports)
+    colors = {
+        point: COLOR_SUPPORT if point in supports_set else default for point in points
+    }
 
-    return {point: COLOR_SUPPORT if is_support(point) else default for point in points}
+    return colors
 
 
 def point_sizes(points: list[int], size: PointSizeSpec = None) -> PointSizes:
@@ -333,8 +332,7 @@ def load_arrows(
             vectors.append((0.0, 0.0, 0.0))
             continue
 
-        # shift start to make the arrow head touch the loaded point,
-        # then back off by the clearance so the head clears the edge cylinders
+        # shift the start so the head touches the point, minus the clearance
         start = add_vectors(xyz, scale_vector(vector, -scale))
         start = add_vectors(start, scale_vector(normalize_vector(vector), -clearance))
 

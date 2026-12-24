@@ -62,8 +62,7 @@ class ThreeFDDatastructureObject(ThreeSceneObject):
     point parameters here.
     """
 
-    # Tessellation resolution of the batched shapes. Half the viewer default:
-    # per-face colors carry the information, not the shading.
+    # Tessellation resolution of the 3D shapes
     shape_u = 8
     arrow_u = 8
 
@@ -92,24 +91,17 @@ class ThreeFDDatastructureObject(ThreeSceneObject):
         kwargs.pop("sceneobject_type", None)
         super().__init__(item=item, **kwargs)
 
-        # The scene registry always dispatches a real datastructure to this
-        # constructor; the Optional in the signature only matches the base
-        # class default.
-        # item is always populated before draw()
         self.datastructure: FDNetwork | FDMesh = item  # pyright: ignore[reportAttributeAccessIssue]
 
         self.points: list[int] = (
             list(points) if points is not None else list(self.point_keys())
         )
-        # item is always populated before draw(); edges() with data=False always
-        # yields plain (u, v) keys
+
         self.edges: list[tuple[int, int]] = (
             list(edges) if edges is not None else list(item.edges())  # pyright: ignore[reportOptionalMemberAccess,reportArgumentType,reportAttributeAccessIssue]
         )
 
-        # The point-edge adjacency is cached once at construction, so drawing
-        # never re-derives it from the datastructure (Mesh.vertex_edges scans
-        # all mesh edges per call).
+        # The point-edge datastructure adjacency is cached once at construction
         self.adjacency = {point: list(self.point_edges(point)) for point in self.points}
 
         self.pointcolor_spec = pointcolor
@@ -185,12 +177,13 @@ class ThreeFDDatastructureObject(ThreeSceneObject):
             )
 
         if self.show_points:
-            is_support = (
-                self.point_is_support if self.show_supports else (lambda key: False)
-            )
-            # point_colors treats a str spec as an unrecognized dict/Color and
-            # falls back to default
-            point_color = point_colors(self.points, is_support, self.pointcolor_spec)  # pyright: ignore[reportArgumentType]
+            supports = []
+            if self.show_supports:
+                supports = [
+                    point for point in self.points if self.point_is_support(point)
+                ]
+
+            point_color = point_colors(self.points, supports, self.pointcolor_spec)
             point_size = point_sizes(self.points, self.pointsize_spec)
 
             centers = [self.point_coordinates(point) for point in self.points]
@@ -283,7 +276,7 @@ class ThreeFDDatastructureObject(ThreeSceneObject):
         geometry = three.BufferGeometry(
             attributes={
                 "position": three.BufferAttribute(positions, normalized=False),
-                # pythreejs consumes rgb; the soup kernels emit rgba
+                # pythreejs consumes rgb, the soup kernels emit rgba
                 "color": three.BufferAttribute(
                     soup_colors_rgb(soup),
                     normalized=False,
@@ -308,9 +301,7 @@ class ThreeFDNetworkObject(ThreeFDDatastructureObject):
     datastructure vocabulary.
     """
 
-    # Narrows the base class's FDNetwork | FDMesh attribute to the type this
-    # subclass actually holds, so the network-vocabulary accessors below
-    # type-check against the right datastructure.
+    # Narrows the datastructure type
     datastructure: FDNetwork
 
     def __init__(
@@ -322,10 +313,6 @@ class ThreeFDNetworkObject(ThreeFDDatastructureObject):
         show_nodes: bool | None = None,
         **kwargs: Any,
     ) -> None:
-        # Map the node vocabulary onto the neutral point parameters of the
-        # base. The scene backend injects the neutral names with explicit None
-        # values (meaning "default"), so they are popped and only kept when
-        # no node keyword takes precedence.
         points = kwargs.pop("points", None)
         pointcolor = kwargs.pop("pointcolor", None)
         pointsize = kwargs.pop("pointsize", None)
@@ -340,14 +327,12 @@ class ThreeFDNetworkObject(ThreeFDDatastructureObject):
         )
 
     def point_keys(self) -> list[int]:
-        # the data=False getter always yields plain node keys
         return self.datastructure.nodes()  # pyright: ignore[reportReturnType]
 
     def point_coordinates(self, key: int) -> list[float]:
         return self.datastructure.node_coordinates(key)
 
     def point_load(self, key: int) -> list[float]:
-        # the getter-mode call always returns a list
         return self.datastructure.node_load(key)  # pyright: ignore[reportReturnType]
 
     def point_reaction(self, key: int) -> list[float]:
@@ -376,9 +361,7 @@ class ThreeFDMeshObject(ThreeFDDatastructureObject):
     the pythreejs materials compas_notebook builds do not support opacity.
     """
 
-    # Narrows the base class's FDNetwork | FDMesh attribute to the type this
-    # subclass actually holds, so the vertex-vocabulary accessors below
-    # type-check against the right datastructure.
+    # Narrows the datastructure type
     datastructure: FDMesh
 
     def __init__(
@@ -392,10 +375,6 @@ class ThreeFDMeshObject(ThreeFDDatastructureObject):
         show_faces: bool = True,
         **kwargs: Any,
     ) -> None:
-        # Map the vertex vocabulary onto the neutral point parameters of the
-        # base. The scene backend injects the neutral names with explicit None
-        # values (meaning "default"), so they are popped and only kept when
-        # no vertex keyword takes precedence.
         points = kwargs.pop("points", None)
         pointcolor = kwargs.pop("pointcolor", None)
         pointsize = kwargs.pop("pointsize", None)
@@ -412,15 +391,12 @@ class ThreeFDMeshObject(ThreeFDDatastructureObject):
         self.facecolor = facecolor
 
     def point_keys(self) -> list[int]:
-        # the data=False getter always yields plain vertex keys
         return self.datastructure.vertices()  # pyright: ignore[reportReturnType]
 
     def point_coordinates(self, key: int) -> list[float]:
-        # the getter-mode call always returns a list
         return self.datastructure.vertex_coordinates(key)  # pyright: ignore[reportReturnType]
 
     def point_load(self, key: int) -> list[float]:
-        # the getter-mode call always returns a list
         return self.datastructure.vertex_load(key)  # pyright: ignore[reportReturnType]
 
     def point_reaction(self, key: int) -> list[float]:
@@ -439,16 +415,10 @@ class ThreeFDMeshObject(ThreeFDDatastructureObject):
         guids = super().draw()
 
         if self.show_faces:
-            # Only forward a color when set, so the default surface shade is
-            # left untouched. facecolor rides the mesh object's **kwargs, so it
-            # is carried in a plain dict rather than passed by name.
             face_kwargs: dict[str, Any] = {}
             if self.facecolor is not None:
                 face_kwargs["facecolor"] = self.facecolor
 
-            # sceneobject_type pins the native mesh scene object: the FDMesh is
-            # registered with compas.scene, so an unpinned construction would
-            # dispatch right back to this class and recurse.
             obj = ThreeMeshObject(
                 item=self.datastructure,
                 sceneobject_type=ThreeMeshObject,
