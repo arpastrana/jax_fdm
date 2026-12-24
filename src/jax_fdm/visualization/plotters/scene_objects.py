@@ -396,9 +396,9 @@ class FDPlotterObject(PlotterSceneObject):
 
     def _draw_points(self, view_xyz: dict[int, list[float]]) -> None:
         """
-        Draw the marker of every point of the datastructure.
+        Draw the marker of every point of the selection.
         """
-        points = list(view_xyz)
+        points = self.points
         depths = [view_xyz[point][2] for point in points]
         colors = self.point_color
         radius = self.point_marker_radius()

@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The plotter scene objects draw their own markers, faces and labels instead of inheriting them from `compas_plotter`, so plan and camera views share one code path. This is to support plots "with depth".
 - An object's own transformation now also moves arrows and zoom extents.
+- The plotter draws markers only for the points selected with `nodes` or `vertices`, like the viewer. It used to draw a marker for every point. Breaking for plots that pass a selection.
 - The plotter objects read coordinates from the datastructure, so assigning `obj.node_xyz` or `obj.vertex_xyz` has no effect on a plot anymore.
 - The dome and arches examples draw with the plotter camera instead of the viewer. The dome example no longer draws its skin mesh or its goal direction lines.
 - Refreshed `.editorconfig` so editors agree with the pre-commit hooks: Python uses ruff's 88 columns, and the Markdown and `LICENSE` exceptions, which the whitespace and end-of-file hooks undo, are gone, as is the `[*.toml]` section that repeated the default.

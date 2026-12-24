@@ -205,18 +205,20 @@ def test_arrows_below_tolerance_are_skipped(plotter, network):
     assert not patch_collections(obj)
 
 
-def test_point_filter_selects_the_arrows(plotter, network, mesh):
-    obj = plotter.add(network, show_loads=False, nodes=[0])
+def test_point_filter_selects_the_markers_and_arrows(plotter, network, mesh):
+    obj = plotter.add(network, show_loads=False, show_nodes=True, nodes=[0])
     assert obj.points == [0]
     # one support selected, of two
-    (reactions,) = patch_collections(obj)
+    markers, reactions = patch_collections(obj)
+    assert len(markers.get_paths()) == 1
     assert len(reactions.get_paths()) == 1
 
     corner = next(iter(mesh.vertices_where(vertex_degree=2)))
-    obj = plotter.add(mesh, show_loads=False, vertices=[corner])
+    obj = plotter.add(mesh, show_loads=False, show_vertices=True, vertices=[corner])
     assert obj.points == [corner]
-    # the faces come first and the reactions last
-    reactions = patch_collections(obj)[-1]
+    # the faces come first, then the markers and the reactions last
+    _, markers, reactions = patch_collections(obj)
+    assert len(markers.get_paths()) == 1
     assert len(reactions.get_paths()) == 1
 
 
