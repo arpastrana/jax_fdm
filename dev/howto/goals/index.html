@@ -570,6 +570,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../examples/cablenet_arches/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cable-net reactions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../examples/more/" class="md-nav__link">
         
   
@@ -858,10 +886,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#where-to-next" class="md-nav__link">
+  <a href="#next-steps" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Where to next
+        Next steps
       
     </span>
   </a>
@@ -1502,10 +1530,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#where-to-next" class="md-nav__link">
+  <a href="#next-steps" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Where to next
+        Next steps
       
     </span>
   </a>
@@ -1696,7 +1724,7 @@ Not only that, but keys are heterogeneous: while node and vertex keys are intege
 Therefore, we have to establish a sharp separation between the use cases for a <code>key</code> (for streamlined modeling and prototyping) and an <code>index</code> (for the fast JAX numerical core) so that both entities can co-exist.
 Note that nodes, vertices, edges, and faces are indexed deterministically at runtime through their respective datastructure generators, so there <strong>is</strong> a transparent way to go back and forth between the two. For example, the first edge produced by running <code>FDMesh.edges()</code> will have <code>index=0</code>, while the last output edge will have <code>index=FDMesh.number_of_edges() - 1</code>.</p>
 </div>
-<h2 id="where-to-next">Where to next<a class="headerlink" href="#where-to-next" title="Permanent link">¤</a></h2>
+<h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">¤</a></h2>
 <ul>
 <li>To write a goal the library does not ship, head to <a href="../custom_goals/">custom goals</a>.</li>
 <li>To impose a hard limit instead of a soft target, see <a href="../constraints/">constraints</a>.</li>
