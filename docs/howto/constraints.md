@@ -93,7 +93,7 @@ To bound many elements, create one constraint per element, and the machinery sta
 
 Constraints also share the goal's `evaluate` convenience: `constraint.evaluate(datastructure)` reads the equilibrium state off a network or mesh and returns the constrained quantity, a quick way to check a bound is where we think it is before handing the constraint to an optimizer. See [trying a goal out](goals.md#trying-a-goal-out-with-evaluate) for the shape of it, keeping in mind it reads the datastructure's geometry as-is and does not solve.
 
-## Where to next
+## Next steps
 
 - To write a constraint the library does not ship, head to [custom constraints](custom_constraints.md).
 - To nudge a quantity toward a target instead of bounding it, see [goals](goals.md).

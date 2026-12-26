@@ -192,7 +192,7 @@ viewer.show()
 
 The red lines, so prominent in the initial guess, shrink to almost nothing after optimization, a visual echo of the collapsed Hausdorff distance.
 
-## Where to next
+## Next steps
 
 - Curious how goals, losses, and the optimizer fit together? Read [constrained form-finding](../howto/constrained_form_finding.md).
 - Want a target the goal bank does not cover? Write a [custom goal](../howto/custom_goals.md).

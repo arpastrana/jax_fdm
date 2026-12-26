@@ -176,7 +176,7 @@ viewer.add(network_equalforce, edgewidth=0.05, edgecolor="force", show_nodes=Fal
 viewer.show()
 ```
 
-## Where to next
+## Next steps
 
 - Curious how goals, losses, and the optimizer fit together? Read [constrained form-finding](../howto/constrained_form_finding.md).
 - Want to match a shape instead of a force? See [shape matching](shape_matching.md).

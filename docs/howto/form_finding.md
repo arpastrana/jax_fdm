@@ -183,7 +183,7 @@ The numerical core and the [goals](goals.md) guide meet right here.
 
 For the full signatures and every method, see the [equilibrium API reference](../api/jax_fdm.equilibrium.md).
 
-## Where to next
+## Next steps
 
 - To steer form-finding toward a design intent, minimizing, bounding, and targeting quantities, read [constrained form-finding](constrained_form_finding.md).
 - To register a target quantity in JAX FDM it does not measure yet, write a [custom goal](custom_goals.md) or [custom constraint](custom_constraints.md).

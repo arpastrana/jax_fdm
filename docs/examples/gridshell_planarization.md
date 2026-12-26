@@ -194,7 +194,7 @@ In retrospect, adding one goal at a time in tabular form is helpful to trace per
 
 Read down the rows: planarizing flattens the panels but ragged; smoothing perfects flatness but collapses the shell and abandons the design; shape matching restores the form at a real flatness cost, leaving a fifth of the panels over budget; and support-finding recovers full buildability while holding the shape. No single goal wins on every column, which is exactly why it is a good idea to compose them. And JAX FDM gives us the tools to do so.
 
-## Where to next
+## Next steps
 
 - Curious how goals, losses, and the optimizer fit together? Read [constrained form-finding](../howto/constrained_form_finding.md).
 - Want to match a shape rather than flatten faces? See [shape matching](shape_matching.md).

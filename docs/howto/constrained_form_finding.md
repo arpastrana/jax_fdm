@@ -191,7 +191,7 @@ We read the outcome straight off `optimized` with the usual datastructure access
     When we pass constraints with the default `sparse=True`, `constrained_fdm` switches the solve to dense and prints a short notice.
     Unconstrained problems keep the sparse solver and its scaling.
 
-## Where to next
+## Next steps
 
 - New to the objects `constrained_fdm` juggles under the hood? Start with [form-finding](form_finding.md).
 - Need a target or a bound the library does not ship? Write a [custom goal](custom_goals.md) or [custom constraint](custom_constraints.md).

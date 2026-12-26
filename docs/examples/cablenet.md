@@ -281,7 +281,7 @@ At 0.05 they stay inside the frame while still showing which way each corner is 
 Faces are opaque by default, and `faceopacity` softens them.
 At 0.5 the ground grid reads through the surface, which keeps the net looking like the membrane it is rather than a solid slab.
 
-## Where to next
+## Next steps
 
 - Comprehensive summary of goals, losses, parameters and optimizers?
   Read [constrained form-finding](../howto/constrained_form_finding.md).

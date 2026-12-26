@@ -191,7 +191,7 @@ We speak in keys at construction, the machinery speaks in array rows at evaluati
     Therefore, we have to establish a sharp separation between the use cases for a `key` (for streamlined modeling and prototyping) and an `index` (for the fast JAX numerical core) so that both entities can co-exist.
     Note that nodes, vertices, edges, and faces are indexed deterministically at runtime through their respective datastructure generators, so there **is** a transparent way to go back and forth between the two. For example, the first edge produced by running `FDMesh.edges()` will have `index=0`, while the last output edge will have `index=FDMesh.number_of_edges() - 1`.
 
-## Where to next
+## Next steps
 
 - To write a goal the library does not ship, head to [custom goals](custom_goals.md).
 - To impose a hard limit instead of a soft target, see [constraints](constraints.md).
