@@ -1,9 +1,8 @@
 """
-Form-find a cablenet draped over two arches, after Boulic and Schwartz (2018).
+Form-find a cablenet draped over two planar arches.
 
-The net pulls on every arch only within the plane of that arch, so a planar arch
-is never bent sideways. The scene follows Figure 6 of the paper, and the condition
-on the reactions is the in-plane condition of its second design approach.
+The optimized cablenet pulls down on the arches to minimize their out-of-plane bending.
+Example after Boulic and Schwartz (2018).
 """
 
 import os
@@ -49,8 +48,8 @@ class ArchCurve(NamedTuple):
     """
 
     center: list[float]  # point on the ground midway between the feet
-    span: float  # distance between the feet
-    rise: float  # height of the apex before the arch leans
+    span: float  # distance between the feet in m
+    rise: float  # height of the apex before the arch leans in m
     angle_plan: float  # rotation about the vertical axis, in degrees
     angle_lean: float  # rotation about the line between the feet, in degrees
 
@@ -156,14 +155,14 @@ def plot_cablenet(net, net_before, camera, file):
 # Parameters
 # ==============================================================================
 
-length_x = 20.0  # long side of the net
-length_y = 10.0  # short side of the net
+length_x = 20.0  # long side of the net in m
+length_y = 10.0  # short side of the net in m
 nx = 20  # faces along the long side
 ny = 10  # faces along the short side
 
-q_interior = 1.0  # initial force density for the inner cables
-q_boundary = 3.0  # initial force density for the boundary cables
-q_bounds = (0.1, 50.0)  # force density bounds for optimization
+q_interior = 1.0  # initial force density for the inner cables in kN/m
+q_boundary = 3.0  # initial force density for the boundary cables in kN/m
+q_bounds = (0.1, 50.0)  # force density bounds for optimization in kN/m
 
 share_net = 0.7  # share of the span of every arch that the net is attached to
 shift_left = 0.25  # share of the short side that each left anchor moves inward
@@ -183,7 +182,7 @@ mesh = FDMesh.from_meshgrid(dx=length_x, nx=nx, dy=length_y, ny=ny)
 mesh.transform(Translation.from_vector([-length_x / 2.0, -length_y / 2.0, 0.0]))
 
 # ==============================================================================
-# Create arche curves
+# Create arch curves
 # ==============================================================================
 
 arch_left = ArchCurve(
@@ -210,11 +209,11 @@ arches = [arch_left, arch_right]
 arch_vertices = []
 arch_normals = []
 for arch in arches:
-    vertices = [
-        v
-        for v in mesh.vertices()
-        if abs(mesh.vertex_attribute(v, "x") - arch.center[0]) < 1e-6
-    ]
+    vertices = []
+    for vertex in mesh.vertices():
+        x = mesh.vertex_attribute(vertex, "x")
+        if abs(x - arch.center[0]) < 1e-6:
+            vertices.append(vertex)
     vertices = sorted(vertices, key=lambda v: mesh.vertex_attribute(v, "y"))
     points = sample_arch(arch, share_net, len(vertices))
     for vertex, point in zip(vertices, points):
@@ -377,7 +376,7 @@ viewer.renderer.camera.rotation.z = radians(azimuth)
 viewer.renderer.camera.distance = 35.0
 
 viewer.add(
-    cablenet,
+    cablenet_opt,
     vertices=vertices_shown,
     edges=edges_cable,
     edgecolor="force",
