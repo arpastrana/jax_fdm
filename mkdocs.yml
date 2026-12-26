@@ -123,6 +123,7 @@ nav:
       - Gridshell planarization: examples/gridshell_planarization.md
       - Equal-force truss: examples/truss_equal_force.md
       - Cable-net prestress: examples/cablenet.md
+      - Cable-net reactions: examples/cablenet_arches.md
       - More examples: examples/more.md
   - How-to Guides:
       - Form-finding: howto/form_finding.md
