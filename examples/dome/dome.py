@@ -10,7 +10,6 @@ from math import sqrt
 
 # compas
 from compas.geometry import Polygon
-from compas.geometry import Rotation
 from compas.geometry import add_vectors
 from compas.geometry import cross_vectors
 from compas.geometry import offset_polygon
@@ -278,12 +277,8 @@ if export:
 azimuth = 35.0
 elevation = 25.0
 
-tilt = Rotation.from_axis_and_angle([1.0, 0.0, 0.0], radians(elevation - 90.0))
-spin = Rotation.from_axis_and_angle([0.0, 0.0, 1.0], radians(-azimuth))
-view = tilt * spin
-
 # the back of the dome fades into the background and thins out
-camera = PlotterCamera(view, depth_fade=0.7, depth_thin=0.3)
+camera = PlotterCamera(azimuth, elevation, depth_fade=0.7, depth_thin=0.3)
 
 plotter = Plotter(figsize=(5, 5), dpi=160, camera=camera)
 

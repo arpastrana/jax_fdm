@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Added `PlotterCamera`.
+- Added `PlotterCamera`, aimed with `azimuth` and `elevation` in degrees. `depth_fade` and `depth_thin` are keyword-only.
 - Added a cable-net on arches example (`examples/cablenet/cablenet_arches.py`), after Boulic and Schwartz (2018). A `VertexResidualPlaneGoal` per arch vertex keeps the reactions of the net in the plane of each arch, so the arches are never bent sideways.
 - Added a cable-net reactions walkthrough (`docs/examples/cablenet_arches.md`, in the Examples nav) for `examples/cablenet/cablenet_arches.py`. Its figures are plotter drawings through a `PlotterCamera`, including views along each arch where its plane shows as a line.
 - Added the `edgestyle` argument of the plotter objects, a matplotlib line style such as `"dashed"` for all the edges of a network or a mesh.

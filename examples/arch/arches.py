@@ -1,8 +1,5 @@
-from math import radians
-
 # compas
 from compas.colors import ColorMap
-from compas.geometry import Rotation
 from compas.geometry import Translation
 
 # jax_fdm
@@ -103,12 +100,8 @@ for vertical_comp in vertical_comps:
 azimuth = 35.0
 elevation = 20.0
 
-tilt = Rotation.from_axis_and_angle([1.0, 0.0, 0.0], radians(elevation - 90.0))
-spin = Rotation.from_axis_and_angle([0.0, 0.0, 1.0], radians(-azimuth))
-view = tilt * spin
-
 # the far arches fade into the background and thin out
-camera = PlotterCamera(view, depth_fade=0.25, depth_thin=0.7)
+camera = PlotterCamera(azimuth, elevation, depth_fade=0.25, depth_thin=0.7)
 
 # ==============================================================================
 # Instantiate plotter

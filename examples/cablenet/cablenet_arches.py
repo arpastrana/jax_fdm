@@ -93,16 +93,6 @@ def measure_imbalance_forces(net):
     return forces
 
 
-def aim_camera(azimuth, elevation):
-    """
-    Aim a plotter camera around the vertical axis and above the ground, in degrees.
-    """
-    tilt = Rotation.from_axis_and_angle([1.0, 0.0, 0.0], radians(elevation - 90.0))
-    spin = Rotation.from_axis_and_angle([0.0, 0.0, 1.0], radians(-azimuth))
-
-    return PlotterCamera(tilt * spin, depth_fade=0.3, depth_thin=0.3)
-
-
 def plot_cablenet(net, net_before, camera, file):
     """
     Plot a cablenet and the arches with some funky style.
@@ -343,12 +333,18 @@ for arch in arches:
 # Save figures
 # ==============================================================================
 
+# the view from the side and slightly from above
+camera_view = PlotterCamera(azimuth, elevation, depth_fade=0.3, depth_thin=0.3)
+
 # seen along an arch, its plane is a line that the reactions should not leave
+camera_left = PlotterCamera(arch_left.angle_plan, 0.0, depth_fade=0.3, depth_thin=0.3)
+camera_right = PlotterCamera(arch_right.angle_plan, 0.0, depth_fade=0.3, depth_thin=0.3)
+
 cameras = {
     "plan": None,
-    "view": aim_camera(azimuth, elevation),
-    "edge_left": aim_camera(arch_left.angle_plan, 0.0),
-    "edge_right": aim_camera(arch_right.angle_plan, 0.0),
+    "view": camera_view,
+    "edge_left": camera_left,
+    "edge_right": camera_right,
 }
 
 if save:
