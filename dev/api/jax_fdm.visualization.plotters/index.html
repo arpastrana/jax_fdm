@@ -1905,7 +1905,7 @@ order they are added.</p>
   </span>
 
 <a href="#jax_fdm.visualization.plotters.camera.PlotterCamera" class="headerlink" title="Permanent link">¤</a></h2>
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">PlotterCamera</span><span class="p">(</span><span class="n">transformation</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="compas.geometry.Transformation" href="https://compas.dev/compas/latest/reference/compas.geometry/#compas.geometry.Transformation">Transformation</a></span> <span class="o">=</span> <span class="n"><a class="autorefs autorefs-external" title="compas.geometry.Transformation" href="https://compas.dev/compas/latest/reference/compas.geometry/#compas.geometry.Transformation">Transformation</a></span><span class="p">(),</span> <span class="n">depth_fade</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n">depth_thin</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">)</span>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">PlotterCamera</span><span class="p">(</span><span class="n">azimuth</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n">elevation</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></span> <span class="o">=</span> <span class="mf">90.0</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">depth_fade</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n">depth_thin</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">)</span>
 </code></pre></div>
 
     <div class="doc doc-contents first">
@@ -1918,14 +1918,24 @@ order they are added.</p>
 <p><span class="doc-section-title">Parameters:</span></p>
     <ul>
         <li class="doc-section-item field-body">
-            <b><code>transformation</code></b>
-              (<code><a class="autorefs autorefs-external" title="compas.geometry.Transformation" href="https://compas.dev/compas/latest/reference/compas.geometry/#compas.geometry.Transformation">Transformation</a></code>, default:
-                  <code><a class="autorefs autorefs-external" title="compas.geometry.Transformation" href="https://compas.dev/compas/latest/reference/compas.geometry/#compas.geometry.Transformation">Transformation</a>()</code>
+            <b><code>azimuth</code></b>
+              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></code>, default:
+                  <code>0.0</code>
 )
           –
           <div class="doc-md-description">
-            <p>The map from world coordinates to screen x, screen y and depth toward
-the viewer. The identity is the plan view.</p>
+            <p>The angle of the view around the vertical axis, in degrees.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>elevation</code></b>
+              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></code>, default:
+                  <code>90.0</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>The angle of the view above the ground, in degrees. At 90, the view is
+in plan.</p>
           </div>
         </li>
         <li class="doc-section-item field-body">
@@ -1953,8 +1963,9 @@ the viewer. The identity is the plan view.</p>
 
 <details class="note" open>
   <summary>Notes</summary>
-  <p>Fading and thinning grow linearly from the nearest point of the scene to
-the farthest. Thinning also shrinks edge widths that encode forces.</p>
+  <p>The view is parallel. Fading and thinning grow linearly from the nearest
+point of the scene to the farthest. Thinning also shrinks edge widths that
+encode forces.</p>
 </details>
 
 
@@ -1990,7 +2001,19 @@ the farthest. Thinning also shrinks edge widths that encode forces.</p>
 
     <div class="doc doc-contents ">
 
-        <p>The transformation from world coordinates to screen coordinates.</p>
+        <p>The rotation from world coordinates to screen x, screen y and depth.</p>
+
+
+<p><span class="doc-section-title">Returns:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+<b><code>view</code></b> (              <code><a class="autorefs autorefs-external" title="compas.geometry.Transformation" href="https://compas.dev/compas/latest/reference/compas.geometry/#compas.geometry.Transformation">Transformation</a></code>
+)          –
+          <div class="doc-md-description">
+            <p>The map to screen coordinates, with the depth toward the viewer.</p>
+          </div>
+        </li>
+    </ul>
 
 
     </div>
