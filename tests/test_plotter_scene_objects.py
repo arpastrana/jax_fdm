@@ -3,7 +3,6 @@ Tests of the force density scene objects of the 2D plotter.
 """
 
 from math import dist
-from math import pi
 
 import matplotlib
 
@@ -24,7 +23,6 @@ from matplotlib.colors import to_rgba_array  # noqa: E402
 from compas.colors import Color  # noqa: E402
 from compas.datastructures import Graph  # noqa: E402
 from compas.datastructures import Mesh  # noqa: E402
-from compas.geometry import Rotation  # noqa: E402
 from compas.geometry import add_vectors  # noqa: E402
 from jax_fdm.datastructures import FDMesh  # noqa: E402
 from jax_fdm.datastructures import FDNetwork  # noqa: E402
@@ -388,10 +386,23 @@ def test_no_camera_draws_in_datastructure_order(plotter, mesh):
     assert np.allclose(edge_collection(obj).get_segments(), expected)
 
 
+def test_camera_angles_aim_the_view():
+    # the default camera looks straight down, so its view is the plan
+    plan = PlotterCamera().viewworld()
+    assert np.allclose(plan.matrix, np.eye(4))
+
+    # from the front, world x runs across the screen, world z up it and world y away
+    front = np.asarray(PlotterCamera(0.0, 0.0).viewworld().matrix)[:3, :3]
+    assert np.allclose(front @ [1.0, 2.0, 3.0], [1.0, 3.0, -2.0])
+
+    # the depth effects are given by name
+    with pytest.raises(TypeError):
+        PlotterCamera(0.0, 0.0, 0.5)  # pyright: ignore[reportCallIssue]
+
+
 def test_camera_fades_and_shrinks_the_far_markers(plotter, network):
     # a camera looking down the x axis, so node 0 of the arch is the nearest
-    side = Rotation.from_axis_and_angle([0.0, 1.0, 0.0], 0.5 * pi)
-    plotter.camera = PlotterCamera(side, depth_fade=1.0, depth_thin=0.5)
+    plotter.camera = PlotterCamera(-90.0, 0.0, depth_fade=1.0, depth_thin=0.5)
     obj = plotter.add(network, show_nodes=True, show_loads=False, show_reactions=False)
     plotter.redraw()
 
