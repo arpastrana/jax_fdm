@@ -2,7 +2,10 @@
 Tests of the force density scene objects of the 2D plotter.
 """
 
+from math import cos
 from math import dist
+from math import radians
+from math import sin
 
 import matplotlib
 
@@ -397,7 +400,7 @@ def test_camera_angles_aim_the_view():
 
     # the depth effects are given by name
     with pytest.raises(TypeError):
-        PlotterCamera(0.0, 0.0, 0.5)  # pyright: ignore[reportCallIssue]
+        PlotterCamera(0.0, 0.0, 0.0, None, None, 0.5)  # pyright: ignore[reportCallIssue]
 
 
 def test_camera_fades_and_shrinks_the_far_markers(plotter, network):
@@ -414,3 +417,60 @@ def test_camera_fades_and_shrinks_the_far_markers(plotter, network):
     assert colors[0] == pytest.approx((1.0, 1.0, 1.0))
     assert colors[-1] == pytest.approx(COLOR_SUPPORT.rgb)
     assert widths[0] == pytest.approx(0.5 * widths[-1])
+
+
+def test_camera_perspective_scales_the_screen_and_keeps_the_depth(plotter, mesh):
+    plotter.camera = PlotterCamera(azimuth=30.0, elevation=20.0)
+    obj = plotter.add(mesh)
+    points = obj.world_points()
+    center = 0.5 * (np.min(points, axis=0) + np.max(points, axis=0))
+
+    parallel = np.asarray(plotter.view_points(points))
+    plotter.camera.fov = 60.0
+    perspective = np.asarray(plotter.view_points(points))
+    target = np.asarray(plotter.view_points([center.tolist()]))[0]
+
+    # the plotter fills in the target and the distance the camera was missing
+    radius = np.linalg.norm(points - center, axis=1).max()
+    assert plotter.camera.target == pytest.approx(center.tolist())
+    assert plotter.camera.distance == pytest.approx(radius / sin(radians(30.0)))
+
+    # the depth is the same in both views, so fading and thinning stay linear
+    assert np.allclose(perspective[:, 2], parallel[:, 2])
+
+    # the nearest point moves away from the target on screen, the farthest toward it
+    reach = np.linalg.norm(perspective[:, :2] - target[:2], axis=1)
+    reach_parallel = np.linalg.norm(parallel[:, :2] - target[:2], axis=1)
+    near, far = np.argmax(parallel[:, 2]), np.argmin(parallel[:, 2])
+    assert reach[near] > reach_parallel[near]
+    assert reach[far] < reach_parallel[far]
+
+    # the zoom follows the perspective, so no point is drawn outside the view
+    plotter.zoom_extents()
+    (xmin, xmax), (ymin, ymax) = plotter.viewbox
+    assert np.all((xmin < perspective[:, 0]) & (perspective[:, 0] < xmax))
+    assert np.all((ymin < perspective[:, 1]) & (perspective[:, 1] < ymax))
+
+
+def test_camera_from_position_and_target_matches_the_angles():
+    azimuth, elevation, distance = 35.0, 25.0, 12.0
+    target = [3.0, -2.0, 1.0]
+    reach = distance * cos(radians(elevation))
+    position = [
+        target[0] + reach * sin(radians(azimuth)),
+        target[1] - reach * cos(radians(azimuth)),
+        target[2] + distance * sin(radians(elevation)),
+    ]
+
+    camera = PlotterCamera.from_position_and_target(position, target, fov=45.0)
+
+    assert camera.azimuth == pytest.approx(azimuth)
+    assert camera.elevation == pytest.approx(elevation)
+    assert camera.distance == pytest.approx(distance)
+    assert camera.target == target
+
+    # the eye looks down the depth axis, so a point on the way to it stays on the target
+    middle = [0.5 * (a + b) for a, b in zip(position, target)]
+    screen_middle, screen_target = camera.view_points([middle, target])
+    assert screen_middle[:2] == pytest.approx(screen_target[:2])
+    assert screen_middle[2] - screen_target[2] == pytest.approx(0.5 * distance)

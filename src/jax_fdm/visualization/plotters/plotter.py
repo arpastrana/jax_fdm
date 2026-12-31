@@ -24,8 +24,8 @@ class Plotter(CompasPlotter):
     Notes
     -----
     Only force density networks and meshes follow the camera. The depth effect
-    is applied when the plotter shows, saves or redraws. Objects stack in the
-    order they are added.
+    and the perspective are applied when the plotter shows, saves, zooms or
+    redraws. Objects stack in the order they are added.
     """
 
     def __init__(
@@ -46,14 +46,51 @@ class Plotter(CompasPlotter):
         depth_range :
             The far and the near depth, both zero without datastructures.
         """
-        depths = []
-        for sceneobject in self._view_objects():
-            depths += sceneobject.view_depths()
-        if not depths:
-            return (0.0, 0.0)
-        depth_range = (min(depths), max(depths))
+        camera = self.camera or PlotterCamera()
+        points = self._scene_points()
+        depth_range = camera.depth_range(points)
 
         return depth_range
+
+    def view_points(self, points: list[list[float]]) -> list[list[float]]:
+        """
+        Map world points to screen x, screen y and depth, as the camera sees them.
+
+        Parameters
+        ----------
+        points :
+            The points in world coordinates.
+
+        Returns
+        -------
+        view_xyz :
+            The screen x, the screen y and the depth of every point.
+
+        Notes
+        -----
+        A camera that misses its distance or its target is fitted to the scene
+        as it is when this is called.
+        """
+        camera = self.camera
+        if camera is None:
+            return points
+        scene_points = self._scene_points()
+        camera.fit_points(scene_points)
+        view_xyz = camera.view_points(points)
+
+        return view_xyz
+
+    def zoom_extents(self, padding: float | None = None) -> None:
+        """
+        Zoom the view to the extents of all the objects, as the camera sees them.
+
+        Parameters
+        ----------
+        padding :
+            The extra space around the objects, in data units.
+        """
+        self._resolve_view()
+        super().zoom_extents(padding)
 
     def show(self) -> None:
         """
@@ -85,7 +122,7 @@ class Plotter(CompasPlotter):
         pause :
             The seconds to pause after redrawing, if any.
         """
-        self._apply_depth()
+        self._resolve_view()
         super().redraw(pause)
 
     def _redraw_view(self) -> None:
@@ -94,19 +131,32 @@ class Plotter(CompasPlotter):
         """
         if self.camera is None:
             return
-        self._apply_depth()
+        self._resolve_view()
         for sceneobject in self._view_objects():
             sceneobject.redraw()
 
-    def _apply_depth(self) -> None:
+    def _resolve_view(self) -> None:
         """
-        Give the depth range of the scene to the objects that follow the camera.
+        Fit the camera to the scene and give the depth range to the objects.
         """
         depth_range = (0.0, 0.0)
-        if self.camera is not None:
-            depth_range = self.depth_range()
+        camera = self.camera
+        if camera is not None:
+            points = self._scene_points()
+            camera.fit_points(points)
+            depth_range = camera.depth_range(points)
         for sceneobject in self._view_objects():
             sceneobject.depth_range = depth_range
+
+    def _scene_points(self) -> list[list[float]]:
+        """
+        The world coordinates of the points of the objects that follow the camera.
+        """
+        points = []
+        for sceneobject in self._view_objects():
+            points += sceneobject.world_points()
+
+        return points
 
     def _view_objects(self) -> list[FDPlotterObject]:
         """

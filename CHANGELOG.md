@@ -9,7 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added a perspective view to `PlotterCamera`. A `fov` turns it on, and the plotter fills in a missing `distance` and `target` so the scene fills the field of view. The names and the meanings match the viewer camera, and `PlotterCamera.from_position_and_target()` copies its view.
+- Added `Plotter.view_points()` to map world points to the screen as the camera sees them, for elements drawn by hand.
+
 ### Changed
+
+- The dome example draws in perspective.
 
 ### Removed
 

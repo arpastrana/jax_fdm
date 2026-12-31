@@ -214,16 +214,26 @@ class FDPlotterObject(PlotterSceneObject):
         """
         return getattr(self.plotter, "camera", None)
 
+    def world_points(self) -> list[list[float]]:
+        """
+        The world coordinates of every point of the datastructure.
+        """
+        points = [self.point_coordinates(point) for point in self.point_keys()]
+        world_xyz = transform_points(points, self.worldtransformation)
+
+        return world_xyz  # pyright: ignore[reportReturnType]
+
     def view_points(self, points: list[list[float]]) -> list[list[float]]:
         """
         Map points of the datastructure to screen x, screen y and depth.
         """
-        transformation = self.worldtransformation
+        world_xyz = transform_points(points, self.worldtransformation)
         camera = self.camera
-        if camera is not None:
-            transformation = camera.viewworld() * transformation
+        if camera is None:
+            return world_xyz  # pyright: ignore[reportReturnType]
+        view_xyz = camera.view_points(world_xyz)  # pyright: ignore[reportArgumentType]
 
-        return transform_points(points, transformation)  # pyright: ignore[reportReturnType]
+        return view_xyz
 
     def view_vectors(
         self,
@@ -273,14 +283,6 @@ class FDPlotterObject(PlotterSceneObject):
                 data.append([anchor[0] + vector[0], anchor[1] + vector[1]])
 
         return data
-
-    def view_depths(self) -> list[float]:
-        """
-        The depth of every point.
-        """
-        depths = [xyz[2] for xyz in self.view_xyz().values()]
-
-        return depths
 
     # ==========================================================================
     # Depth

@@ -277,8 +277,11 @@ if export:
 azimuth = 35.0
 elevation = 25.0
 
+# the field of view turns on the perspective
+fov = 45.0
+
 # the back of the dome fades into the background and thins out
-camera = PlotterCamera(azimuth, elevation, depth_fade=0.7, depth_thin=0.3)
+camera = PlotterCamera(azimuth, elevation, fov, depth_fade=0.7, depth_thin=0.3)
 
 plotter = Plotter(figsize=(5, 5), dpi=160, camera=camera)
 
